@@ -1,0 +1,35 @@
+{
+  "app": {
+    "title": "Library – katalog knih"
+  },
+  "config": {
+    "invalidFile": "Konfigurace aplikace chybí nebo je neplatná. Zkontrolujte soubor config.js.",
+    "invalidApiOrigin": "Nastavení apiOrigin v souboru config.js je neplatné. Zadejte adresu HTTP nebo HTTPS bez cesty."
+  },
+  "navigation": {
+    "home": "Domů",
+    "books": "Knihy"
+  },
+  "common": {
+    "loading": "Načítání…",
+    "retry": "Zkusit znovu",
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "save": "Uložit"
+  },
+  "dashboard": {
+    "totalBooks": "Knih celkem",
+    "openCatalog": "Otevřít katalog"
+  },
+  "books": {
+    "title": "Název",
+    "author": "Autor",
+    "publicationYear": "Rok vydání",
+    "search": "Vyhledat knihy",
+    "print": "Vytisknout seznam"
+  },
+  "auth": {
+    "login": "Přihlásit se",
+    "logout": "Odhlásit se"
+  }
+}

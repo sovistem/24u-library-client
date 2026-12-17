@@ -1,54 +1,141 @@
-# 24u-library-client
+# Library frontend
 
-This template should help get you started developing with Vue 3 in Vite.
+Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. PrimeVue, Sass and Axios are installed for the upcoming UI and API work.
 
-## Recommended IDE Setup
+**Expected result as of 17 December 2026:** the browser tab reads **Library – katalog knih** and the page is blank. The router has no pages yet. Search, book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## Quick start
 
-## Recommended Browser Setup
+You can run the frontend on its own. You only need the backend and Docker to work with the API.
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+1. Install Node.js and npm. The [package manifest](package.json) requires Node.js `^22.18.0 || >=24.12.0`. The client was tested with Node.js 22.23.1 and npm 12.1.0.
+2. Open a terminal in the `24u-library-client` repository root. The first install needs access to the npm registry.
+3. Run the following commands. `npm ci` replaces the local dependency directory using [package-lock.json](package-lock.json). Repeat it after the lockfile changes.
 
 ```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
+node --version
+npm --version
+npm ci
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+Open [the local client](http://localhost:10000/) and check the tab title. Keep the terminal open while editing. Stop Vite with Ctrl+C. For later starts, run `npm run dev` alone.
+
+### Verify the server
+
+In a second terminal, check that the server returns the HTML entry point and the runtime configuration.
 
 ```sh
-npm run build
+curl -fsS http://localhost:10000/
+curl -fsS http://localhost:10000/config.js
 ```
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
+The first response includes the app container and a reference to `/config.js`. The second contains the JavaScript configuration shown below. Both requests returned HTTP 200 during verification.
+
+### Run in WebStorm
+
+1. Open the client repository root and select the project Node.js interpreter and npm.
+2. Run `npm ci` in the IDE terminal if dependencies are missing.
+3. Select **Library frontend** and click **Run**. The [shared run configuration](.run/Library%20frontend.run.xml) invokes the same `dev` script as the terminal. If the configuration is unavailable, run `dev` from [package.json](package.json).
+
+Vite uses port **10000** in both cases. With `--strictPort`, a second instance exits if the port is occupied. Stop the first instance before switching between the terminal and WebStorm. The port applies only to the development server.
+
+## Optional backend setup
+
+Keep `24u-library-client` and `24u-library-server` side by side. Start Docker with Compose v2. In a separate terminal, open the **server** repository root, follow its README and choose one mode.
+
+| Goal | Command in the server repository | Services |
+|---|---|---|
+| Run the API without local PHP | `sh setup.sh` | Apache, PHP and MariaDB in Docker |
+| Develop PHP in PhpStorm | `sh setup.sh --ide` | Local PHP server and MariaDB in Docker |
+
+Follow the setup prompts for the initial administrator password. Keep credentials out of the frontend, including `VITE_` variables. With the default backend port, check the API and database separately.
 
 ```sh
-npm run test:unit
+curl -fsS http://localhost:8080/api/health
+curl -fsS http://localhost:8080/api/statistics
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+Expect `{"status":"ok"}` and a JSON object with a numeric `totalBooks` field. A 404 at the API root is expected. Run Vite separately from the client directory. The combined Apache image serving both the client and API is planned for phase 9.
 
-```sh
-npm run lint
+**Before browser integration**, add `http://localhost:10000` to both `cors.allowedOrigins` and `auth.csrf.trustedOrigins` in the server's `config/appsettings.development.yaml`. The current defaults allow the Vite origin on port 5173. Restart the backend after editing the configuration and rebuild the image if it contains a copy of that file. Use `localhost` consistently for both services. A successful curl request alone does not verify browser permissions.
+
+## Runtime configuration
+
+The browser loads `/config.js` before the application bundle. The default `public/config.js` targets the local backend.
+
+```js
+window.config = {
+  apiOrigin: 'http://localhost:8080',
+}
 ```
+
+Set `apiOrigin` to an HTTP or HTTPS origin such as `https://api.test.com`. Include only the scheme, host and optional port. Omit the trailing slash, path, credentials, query and fragment. Each API service will supply its complete path, for example `/api/books`.
+
+For local development, edit `public/config.js`. For a built client, replace `config.js` in the deployed web root and reload the page. A new build copies the source file again. For a shared Apache deployment, set the origin to the public site origin. Keep this script writable only by trusted administrators and never include secrets.
+
+If the file is missing or the value is invalid, the app displays a Czech configuration error before mounting. Check that `/config.js` serves JavaScript and that the origin matches the format above. Valibot checks the format only. API connectivity will be tested during integration.
+
+## Project structure and naming
+
+The client groups files by responsibility. The table shows where to add each file as features are implemented. Git tracks a directory once it contains files.
+
+| Location | Responsibility | Example |
+|---|---|---|
+| `src/router/` | Router setup, route definitions and typed destinations | `index.ts`, `route.enum.ts` |
+| `src/views/` | Route-level pages | `BooksView.vue` |
+| `src/layouts/` | Shared page layout | `AppLayout.vue` |
+| `src/components/` | UI elements and forms | `BookDetailDrawer.vue` |
+| `src/stores/` | Pinia setup stores for view data, authentication and layout | `books.store.ts` |
+| `src/api/` | Shared HTTP client | `api.ts` |
+| `src/api/services/` | One method per endpoint | `books.service.ts` |
+| `src/api/dto/` | Valibot schemas and inferred API types | `book-write.request.ts` |
+| `src/local-data/` | Editable form state and validation | `book-form.data.ts` |
+| `src/helpers/` | Shared utilities | `local-storage.helper.ts` |
+| `src/i18n/` | Czech UI messages | `cs.json` |
+| `src/styles/abstracts/` | SCSS variables and mixins | `_colors.scss` |
+| `src/__tests__/` | Unit and component tests | `app-root.spec.ts` |
+
+Use PascalCase for Vue filenames and types, and `kebab-case.type.ts` for TypeScript files. Entry points (`main.ts`, `router/index.ts`), `externalconfig.ts` and `api/api.ts` keep their designated names. Use camelCase for methods and append `Async` to asynchronous methods. Use `@/` to import across directories under `src`.
+
+Each data view will have one setup store. The book detail drawer will share the catalog store. Keep draft data local to the form and pass only validated output to API services.
+
+## Checks and production build
+
+Run these commands from the client repository root.
+
+| Command | Purpose |
+|---|---|
+| `npm run type-check` | Check application, tooling and test types |
+| `npm run test:unit -- --run` | Run Vitest once in jsdom |
+| `npm run test:unit` | Run Vitest interactively during development |
+| `npx --no-install eslint .` | Check ESLint rules without applying fixes |
+| `npx --no-install oxlint .` | Check Oxlint rules without applying fixes |
+| `npm run build-only` | Generate static files in `dist/` with Vite |
+| `npm run build` | Run the type check and production build in parallel |
+| `npm run preview` | Serve the last build locally at the URL printed by Vite |
+| `npm audit --omit=dev` | Check production dependencies |
+| `npm audit` | Include development dependencies |
+
+**Commands that edit files:** `npm run lint` applies Oxlint and ESLint fixes. `npm run format` rewrites files under `src/` with Prettier. Review the diff before committing.
+
+The build copies `public/config.js` to `dist/config.js`. The production web server determines the public port. The development port is independent of the build output.
+
+### Verification and limitations
+
+On 17 December 2026, a clean installation from the lockfile passed type checking, the production build, both linters and all 20 tests. The production audit reported zero findings. The full audit reported five moderate findings in the `@vue/test-utils` dependency tree. No forced downgrade was applied.
+
+The terminal startup and HTTP checks were verified locally. The WebStorm GUI, browser-to-API integration and combined Docker deployment remain unverified.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Blank page | Check the title and the two frontend HTTP responses above. No routes are registered in this phase. |
+| Czech configuration error | Check [public/config.js](public/config.js), remove any trailing slash or path from `apiOrigin` and reload. |
+| Vite reports an occupied port | Stop the existing process on port 10000 before launching another instance. |
+| API works in curl but fails in a browser | Check the exact frontend origin in both development allowlists and confirm that the backend loaded the changes. |
+
+## Planned authentication
+
+The demo design stores the access token and expiry in localStorage. Same-origin scripts can read this data, so XSS can expose the token. The refresh token stays in an HttpOnly cookie. Reassess access token storage before production use.

@@ -10,7 +10,11 @@
     "home": "Domů",
     "books": "Knihy"
   },
+  "notFound": {
+    "title": "Stránka nenalezena"
+  },
   "common": {
+    "unavailable": "Údaj není k dispozici",
     "loading": "Načítání…",
     "retry": "Zkusit znovu",
     "close": "Zavřít",
@@ -22,6 +26,10 @@
     "openCatalog": "Otevřít katalog"
   },
   "books": {
+    "detail": "Detail knihy",
+    "notFound": "Kniha nebyla nalezena.",
+    "loadError": "Knihu se nepodařilo načíst.",
+    "results": "Počet výsledků: {count}",
     "title": "Název",
     "author": "Autor",
     "publicationYear": "Rok vydání",

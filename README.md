@@ -2,11 +2,11 @@
 
 Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. PrimeVue, Sass and Axios are installed for the upcoming UI and API work.
 
-**Expected result as of 17 December 2026:** the browser tab reads **Library – katalog knih** and the page is blank. The router has no pages yet. Search, book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
+**Expected result as of 17 December 2026:** the browser tab reads **Library – katalog knih** and the dashboard shows the same heading. Select **Otevřít katalog** to open the catalog and **Domů** to return. The book count displays **Údaj není k dispozici** until the statistics API is connected. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search, full book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
 
 ## Quick start
 
-You can run the frontend on its own. You only need the backend and Docker to work with the API.
+You can run the frontend on its own. Opening a valid UUID v7 requests the book title from the backend. To test the missing-book drawer without the API, open [an invalid book ID](http://localhost:10000/books/invalid).
 
 1. Install Node.js and npm. The [package manifest](package.json) requires Node.js `^22.18.0 || >=24.12.0`. The client was tested with Node.js 22.23.1 and npm 12.1.0.
 2. Open a terminal in the `24u-library-client` repository root. The first install needs access to the npm registry.
@@ -58,7 +58,7 @@ curl -fsS http://localhost:8080/api/statistics
 
 Expect `{"status":"ok"}` and a JSON object with a numeric `totalBooks` field. A 404 at the API root is expected. Run Vite separately from the client directory. The combined Apache image serving both the client and API is planned for phase 9.
 
-**Before browser integration**, add `http://localhost:10000` to both `cors.allowedOrigins` and `auth.csrf.trustedOrigins` in the server's `config/appsettings.development.yaml`. The current defaults allow the Vite origin on port 5173. Restart the backend after editing the configuration and rebuild the image if it contains a copy of that file. Use `localhost` consistently for both services. A successful curl request alone does not verify browser permissions.
+**Before requesting a book from the browser**, add `http://localhost:10000` to both `cors.allowedOrigins` and `auth.csrf.trustedOrigins` in the server's `config/appsettings.development.yaml`. The current defaults allow the Vite origin on port 5173. Restart the backend after editing the configuration and rebuild the image if it contains a copy of that file. Use `localhost` consistently for both services. A successful curl request alone does not verify browser permissions.
 
 ## Runtime configuration
 
@@ -74,7 +74,7 @@ Set `apiOrigin` to an HTTP or HTTPS origin such as `https://api.test.com`. Inclu
 
 For local development, edit `public/config.js`. For a built client, replace `config.js` in the deployed web root and reload the page. A new build copies the source file again. For a shared Apache deployment, set the origin to the public site origin. Keep this script writable only by trusted administrators and never include secrets.
 
-If the file is missing or the value is invalid, the app displays a Czech configuration error before mounting. Check that `/config.js` serves JavaScript and that the origin matches the format above. Valibot checks the format only. API connectivity will be tested during integration.
+If the file is missing or the value is invalid, the app displays a Czech configuration error before mounting. Check that `/config.js` serves JavaScript and that the origin matches the format above. Valibot checks the format only. If the API is unreachable, the drawer offers a retry.
 
 ## Project structure and naming
 
@@ -82,7 +82,7 @@ The client groups files by responsibility. The table shows where to add each fil
 
 | Location | Responsibility | Example |
 |---|---|---|
-| `src/router/` | Router setup, route definitions and typed destinations | `index.ts`, `route.enum.ts` |
+| `src/router/` | Router setup, route names and paths | `index.ts`, `route.enum.ts`, `route.registry.ts` |
 | `src/views/` | Route-level pages | `BooksView.vue` |
 | `src/layouts/` | Shared page layout | `AppLayout.vue` |
 | `src/components/` | UI elements and forms | `BookDetailDrawer.vue` |
@@ -98,7 +98,7 @@ The client groups files by responsibility. The table shows where to add each fil
 
 Use PascalCase for Vue filenames and types, and `kebab-case.type.ts` for TypeScript files. Entry points (`main.ts`, `router/index.ts`), `externalconfig.ts` and `api/api.ts` keep their designated names. Use camelCase for methods and append `Async` to asynchronous methods. Use `@/` to import across directories under `src`.
 
-Each data view will have one setup store. The book detail drawer will share the catalog store. Keep draft data local to the form and pass only validated output to API services.
+Dashboard and Books each use a Pinia setup store. The dashboard tracks the total book count, while the catalog tracks the number of matching results. The book detail drawer will share the catalog store. Keep draft data local to the form and pass only validated output to API services.
 
 ## Checks and production build
 
@@ -125,13 +125,20 @@ The build copies `public/config.js` to `dist/config.js`. The production web serv
 
 On 17 December 2026, a clean installation from the lockfile passed type checking, the production build, both linters and all 20 tests. The production audit reported zero findings. The full audit reported five moderate findings in the `@vue/test-utils` dependency tree. No forced downgrade was applied.
 
-The terminal startup and HTTP checks were verified locally. The WebStorm GUI, browser-to-API integration and combined Docker deployment remain unverified.
+The terminal startup and HTTP checks were verified locally. On 17 December 2026 the full build and all 38 tests passed. Chrome checks against Vite preview confirmed that each view loads on demand. To repeat the routing checks, run `npm run build` and `npm run preview`, then use the preview URL printed by Vite.
+
+1. From the dashboard, open the catalog. Use Back and Forward to switch between the two pages.
+2. Open `/books/invalid?search=Test&page=3&pageSize=20&sortBy=title&sortDirection=desc` directly and reload. The missing-book drawer should remain open.
+3. Press Escape and reload. The catalog URL should retain all five query parameters.
+4. Open `/books/invalid/extra` and reload. The full-page error should link back to the catalog.
+
+Vite preview serves the local build. The WebStorm GUI, browser-to-API integration and combined Docker deployment remain unverified.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Blank page | Check the title and the two frontend HTTP responses above. No routes are registered in this phase. |
+| Blank page | Check the title and the two frontend HTTP responses above. The dashboard should display a heading. Check that the view files under /assets/ load successfully in the production build. |
 | Czech configuration error | Check [public/config.js](public/config.js), remove any trailing slash or path from `apiOrigin` and reload. |
 | Vite reports an occupied port | Stop the existing process on port 10000 before launching another instance. |
 | API works in curl but fails in a browser | Check the exact frontend origin in both development allowlists and confirm that the backend loaded the changes. |

@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje RouterView. Do registrace rout ve vlně 2 zůstane stránka prázdná. Vlna 1 dokončena. Následuje 2.1, centrální registr rout.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1 a 2 dokončeny. Následuje 3.1, výběr primární barvy, fontu a mobilní navigace.
 
 Přednost mají P0, včetně společné instalace. Při nedostatku času odložit P2 a potom volitelné P1. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -45,7 +45,7 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
   - npm audit --omit=dev bez nálezů. Plný audit hlásí 5 středně závažných nálezů ve stromu @vue/test-utils. Posoudit v 1.9 bez automatických oprav.
 - [x] 1.6 Přidat vue-i18n@11, český locale a základ překladů.
   - `package.json`, `package-lock.json`, `src/main.ts`, `src/i18n/app.i18n.ts` – registrace vue-i18n 11.5.2 v režimu Composition API pouze pro cs.
-  - `src/i18n/cs.json`, `src/App.vue` – společné české texty pro navigaci, akce, dashboard, knihy a přihlášení. Titulek a jazyk dokumentu vycházejí z i18n.
+  - `../src/i18n/locales/cs.json`, `src/App.vue` – společné české texty pro navigaci, akce, dashboard, knihy a přihlášení. Titulek a jazyk dokumentu vycházejí z i18n.
   - `src/__tests__/app-root.spec.ts` – test ověřuje i český titulek a jazyk v jsdom.
   - Ověřeno 17. 12. 2026 – npm run build včetně typů, Vitest 1/1, ESLint a Oxlint. JS po gzip 57,27 kB. Lokalizace PrimeVue patří do 3.8.
 - [x] 1.7 Přidat axios a valibot. Ověřit typy a zamčené verze.
@@ -53,7 +53,7 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
   - Ověřeno 17. 12. 2026 – strict TS v paměti ověřil AxiosResponse, AbortSignal a rozdíl InferInput/InferOutput včetně odmítnutí chybných typů. Build, Vitest 1/1, ESLint a Oxlint prošly. Produkční audit čistý, celkový audit stále hlásí 5 středně závažných nálezů.
 - [x] 1.8 Ověřit Vite, strict TS, aliasy a vývojové nástroje. Zavést runtime konfiguraci dle F-10.
   - `public/config.js`, `index.html`, `README.md` – načtení apiOrigin před aplikačním modulem a postup změny bez rebuildu.
-  - `src/externalconfig.ts`, `src/main.ts`, `src/i18n/cs.json` – validace Valibot před mountem, české chyby bez hodnot vstupu.
+  - `src/externalconfig.ts`, `src/main.ts`, `../src/i18n/locales/cs.json` – validace Valibot před mountem, české chyby bez hodnot vstupu.
   - `vite.config.ts`, `vitest.config.ts` – Vue DevTools jen pro vývojový server. Strict TS a alias @ ověřeny bez změny tsconfig.
   - `src/__tests__/externalconfig.spec.ts` – platné a chybné originy, zastavení startu bez konfigurace.
   - Ověřeno 17. 12. 2026 – npm run build, Vitest 20/20, ESLint a Oxlint. Vite resolveConfig potvrdil oddělení DevTools. dist/config.js odpovídá zdroji. Reálný prohlížeč a API zatím neověřeny.
@@ -82,15 +82,59 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 
 ## Vlna 2 – Routování a navigace · P0
 
-- [ ] 2.1 Definovat jediný registr pojmenovaných rout a cest.
-- [ ] 2.2 Typovat parametry včetně povinného ID detailu.
-- [ ] 2.3 Připravit typované cíle pro RouterLink, push a replace včetně query.
-- [ ] 2.4 Registrovat routy s dynamickými importy všech stránek.
-- [ ] 2.5 Připravit AppLayout a RouterView.
-- [ ] 2.6 Zapojit Dashboard na / a Books na /books včetně jejich setup stores.
-- [ ] 2.7 Pro /books/:id zachovat stejnou instanci katalogu, jeho store a pozici.
-- [ ] 2.8 Odlišit neznámou URL od neexistující knihy v Draweru.
-- [ ] 2.9 Ověřit historii, přímé odkazy, reload a oddělené chunky stránek.
+- [x] 2.1 Definovat jediný registr pojmenovaných rout a cest.
+  - `src/router/route.enum.ts`, `src/router/route.registry.ts` – názvy a úplná mapa cest nezávislá na inicializaci routeru. Detail vychází z cesty katalogu.
+  - `src/__tests__/app-root.spec.ts`, `src/__tests__/route-registry.spec.ts` – pojmenovaná navigace a ověření cest, ID a neznámých URL v paměťovém routeru.
+  - `README.md` – rozlišení registru a budoucí registrace stránek v 2.4.
+  - Ověřeno 17. 12. 2026 – npm run build včetně typů, npm run test:unit -- --run (26/26), ESLint, Oxlint a Prettier. Navigace v prohlížeči čeká na stránky.
+- [x] 2.2 Typovat parametry včetně povinného ID detailu.
+  - `src/router/route-params.type.ts` – společná mapa pro Vue Router a RouteTarget. Ten vyžaduje řetězcové id detailu i tam, kde přímé volání routeru dovoluje params vynechat.
+  - `src/__tests__/route-registry.spec.ts` – kontrola typů, chybějícího ID za běhu a segmentů neznámé URL.
+  - Ověřeno 17. 12. 2026 – npm run build včetně typů, npm run test:unit -- --run (29/29), ESLint, Oxlint a Prettier. Zatím jen paměťový router.
+- [x] 2.3 Připravit typované cíle pro RouterLink, push a replace včetně query.
+  - `src/router/route-target.helper.ts`, `src/router/route-params.type.ts` – routeTo pro pojmenované cíle, volitelné BooksQuery pouze na katalogu a detailu. Aktuální query předává volající.
+  - `src/__tests__/app-root.spec.ts`, `src/__tests__/route-registry.spec.ts` – test odkazu, push a replace se zachováním query včetně diakritiky a ampersandu, kontrola typů.
+  - Ověřeno 17. 12. 2026 – npm run build včetně typů, npm run test:unit -- --run (31/31), ESLint, Oxlint a Prettier. Normalizace vstupní URL patří do 5.4.
+- [x] 2.4 Registrovat routy s dynamickými importy všech stránek.
+  - `src/router/route.registry.ts`, `src/router/index.ts` – čtyři pojmenované routy s dynamickými importy. Katalog a detail sdílejí BooksView pro zachování stránky.
+  - `src/views/{Dashboard,Books,NotFound}View.vue`, `../src/i18n/locales/cs.json`, `README.md` – lokalizované nadpisy a očekávaný obsah jednotlivých URL.
+  - `src/__tests__/{app-root,route-registry}.spec.ts` – místo náhradních rout testují skutečný registr, přechody a zachování obsahu katalogu.
+  - Ověřeno 17. 12. 2026 – npm run build včetně typů, tři samostatné dynamické importy v dist, npm run test:unit -- --run (32/32), ESLint, Oxlint a Prettier. Prohlížeč a F5 v kroku 2.9.
+- [x] 2.5 Připravit AppLayout a RouterView.
+  - `src/App.vue`, `src/layouts/AppLayout.vue` – společný layout obsahuje RouterView v prvku main. Při navigaci se mění pouze obsah stránky.
+  - `src/__tests__/app-root.spec.ts` – ověřuje zachování stejného prvku main mezi routami a obsahu katalogu při otevření detailu.
+  - Ověřeno 17. 12. 2026 – npm run build včetně typů, npm run test:unit -- --run (32/32 v jsdom), ESLint, Oxlint a Prettier.
+- [x] 2.6 Zapojit Dashboard na / a Books na /books včetně jejich setup stores.
+  - `src/stores/dashboard.store.ts`, `src/stores/books.store.ts` – oddělený stav celkového počtu knih a počtu výsledků. Hodnota null odlišuje neznámý údaj od nuly.
+  - `src/views/DashboardView.vue`, `src/views/BooksView.vue`, `../src/i18n/locales/cs.json`, `README.md` – zobrazení stavů a typované odkazy mezi stránkami před napojením API ve vlnách 4 a 5.
+  - `src/__tests__/app-root.spec.ts` – test oddělených počtů, reaktivity a odkazů. Ověřeno 17. 12. 2026 přes npm run build včetně typů, npm run test:unit -- --run (33/33 v jsdom), ESLint, Oxlint a Prettier.
+- [x] 2.7 Pro /books/:id zachovat stejnou instanci katalogu, jeho store a pozici.
+  - `src/router/index.ts`, `src/router/scroll-behavior.helper.ts` – při navigaci uvnitř katalogu ponechat posun, při pohybu historií obnovit uloženou pozici. Ostatní stránky začínají nahoře.
+  - `src/__tests__/app-root.spec.ts` – ověření identity BooksView a Pinia store, výsledků, předané query a pravidel posunu při změně ID a návratu.
+  - `src/i18n/app.i18n.ts` – upraven import po souběžném přesunu překladu do locales.
+  - 17. 12. 2026 – npm run build, Vitest 35/35, ESLint, Oxlint a Prettier prošly. Chrome na dočasně prodloužené stránce zachoval 830 px a query při push, zpět, vpřed i replace. Zopakovat s reálnou tabulkou a Drawerem ve vlně 6.
+- [x] 2.8 Odlišit neznámou URL od neexistující knihy v Draweru.
+  - `src/views/{Books,NotFound}View.vue`, `src/components/BookDetailDrawer.vue`, `src/i18n/locales/cs.json` – samostatná 404 stránky, lazy Drawer nad katalogem, návrat se zachováním query.
+  - `src/main.ts`, `src/externalconfig.ts` – základní Aura pro PrimeVue a předání validované konfigurace. Vlastní motiv ve vlně 3.
+  - `src/api/dto/book-detail.response.ts`, `src/api/services/books.service.ts`, `src/stores/books.store.ts` – minimální GET detailu (id a title), rozlišení neplatného UUID, 404 NOT_FOUND a jiných chyb, retry a rušení požadavků. Ve vlně 4 převést Axios na společné Api, ve vlně 6 rozšířit existující DTO a Drawer.
+  - `src/__tests__/app-root.spec.ts`, `README.md` – scénáře chyb a postup ověření. 17. 12. 2026 prošly npm run build, Vitest 38/38, ESLint, Oxlint a Prettier. Chrome potvrdil neplatné ID, focus a Escape se zachováním query. Odpovědi API simulovány, živá integrace čeká na CORS pro port 10000.
+- [x] 2.9 Ověřit historii, přímé odkazy, reload a oddělené chunky stránek.
+  - `README.md`, `docs/DEVELOPMENT_STATUS.md` – výsledky kontrol a uzavření vlny. Aplikační kód beze změn.
+  - 17. 12. 2026 – npm run build, npm run test:unit -- --run (38/38), ESLint a Oxlint bez oprav prošly.
+  - Chrome přes npm run preview -- --host localhost --port 14173 --strictPort – Dashboard → Knihy → zpět → vpřed zachoval layout. Přímý odkaz na /books/invalid i reload bez cache otevřely Drawer. Escape a reload katalogu zachovaly v URL search (Čapek & syn), page, pageSize, sortBy a sortDirection.
+  - /books/invalid/extra po reloadu zobrazilo samostatnou 404 s funkčním odkazem na katalog. Síťové požadavky potvrdily oddělené načítání DashboardView, BooksView, BookDetailDrawer a NotFoundView. Živý detail platné knihy a Apache fallback čekají na integraci.
+
+### Souhrn vlny 2 – dokončeno 9/9
+
+- **2.1** Centrální registr názvů a cest.
+- **2.2** Typované parametry s povinným ID detailu.
+- **2.3** Navigační cíle a query katalogu pro RouterLink, push a replace.
+- **2.4** Dynamické importy všech stránek.
+- **2.5** Společný AppLayout s RouterView.
+- **2.6** Dashboard a katalog s vlastními Pinia stores.
+- **2.7** Zachování instance katalogu, dat a pozice při otevření detailu.
+- **2.8** Samostatná 404 stránky a chyba chybějící knihy v Draweru.
+- **2.9** Ověření historie, přímých odkazů, reloadu a lazy loadingu v Chromu.
 
 ## Vlna 3 – Vzhled, layout a responzivita · P0/P1
 

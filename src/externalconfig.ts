@@ -1,3 +1,4 @@
+import type { InjectionKey } from 'vue'
 import * as v from 'valibot'
 
 declare global {
@@ -17,6 +18,8 @@ const externalConfigSchema = v.object({
 })
 
 export type ExternalConfig = v.InferOutput<typeof externalConfigSchema>
+
+export const externalConfigKey: InjectionKey<ExternalConfig> = Symbol('externalConfig')
 
 export function readExternalConfig() {
   const result = v.safeParse(externalConfigSchema, window.config)

@@ -1,20 +1,30 @@
-import Aura from '@primeuix/themes/aura'
 import PrimeVue from 'primevue/config'
+import ToastService from 'primevue/toastservice'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
 import App from './App.vue'
+import { AnonymousApi, anonymousApiKey } from '@/api/api'
 import { externalConfigKey, readExternalConfig } from './externalconfig'
-import { i18n } from '@/i18n/app.i18n'
+import { breakpointDirective } from '@/directives/breakpoint.directive'
+import { i18n, primeVueLocale } from '@/i18n/app.i18n'
 import router from '@/router'
+import { libraryPreset } from '@/assets/styles/library.preset'
+import '@/assets/styles/main.scss'
 
 const config = readExternalConfig()
 
 if (config.valid) {
   const app = createApp(App)
   app.provide(externalConfigKey, config.config)
-  app.use(PrimeVue, { theme: { preset: Aura, options: { darkModeSelector: false } } })
+  app.provide(anonymousApiKey, new AnonymousApi(config.config.apiOrigin))
+  app.use(PrimeVue, {
+    locale: primeVueLocale,
+    theme: { preset: libraryPreset, options: { darkModeSelector: false } },
+  })
+  app.use(ToastService)
   app.use(createPinia())
+  app.directive('breakpoint', breakpointDirective)
   app.use(i18n)
   app.use(router)
   app.mount('#app')

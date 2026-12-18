@@ -1,0 +1,10 @@
+@use 'sass:color';
+
+$primary: #096b72;
+$secondary: color.adjust($primary, $lightness: -4%, $space: hsl);
+$tertiary: color.adjust($primary, $lightness: -8%, $space: hsl);
+
+$background: #f6f8f9;
+$surface: #fff;
+$text: #2d2d2d;
+$text-white: #ffffff;

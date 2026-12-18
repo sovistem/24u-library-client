@@ -1,12 +1,13 @@
 {
   "app": {
-    "title": "Library – katalog knih"
+    "title": "Knihovna"
   },
   "config": {
     "invalidFile": "Konfigurace aplikace chybí nebo je neplatná. Zkontrolujte soubor config.js.",
     "invalidApiOrigin": "Nastavení apiOrigin v souboru config.js je neplatné. Zadejte adresu HTTP nebo HTTPS bez cesty."
   },
   "navigation": {
+    "main": "Hlavní navigace",
     "home": "Domů",
     "books": "Knihy"
   },
@@ -22,6 +23,7 @@
     "save": "Uložit"
   },
   "dashboard": {
+    "loadError": "Počet knih se nepodařilo načíst.",
     "totalBooks": "Knih celkem",
     "openCatalog": "Otevřít katalog"
   },

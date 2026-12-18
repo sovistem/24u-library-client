@@ -1,0 +1,50 @@
+:root {
+  --library-font-family: 'Inter Variable', system-ui, sans-serif;
+  --library-font-size-sm: 0.875rem;
+  --library-font-size-base: 1rem;
+  --library-font-size-lg: 1.125rem;
+  --library-font-size-h2: 1.5rem;
+  --library-font-size-h1: clamp(1.625rem, 1.25rem + 1.5vw, 2rem);
+  --library-weight-regular: 400;
+  --library-weight-medium: 500;
+  --library-weight-semibold: 600;
+  --library-leading-body: 1.5;
+  --library-leading-heading: 1.25;
+}
+
+body {
+  font-family: var(--library-font-family);
+  font-size: var(--library-font-size-base);
+  font-weight: var(--library-weight-regular);
+  line-height: var(--library-leading-body);
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+}
+
+:where(button, .p-button, nav a) {
+  font-weight: var(--library-weight-medium);
+}
+
+:where(h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 var(--library-space-4);
+  font-weight: var(--library-weight-semibold);
+  line-height: var(--library-leading-heading);
+}
+
+h1 {
+  font-size: var(--library-font-size-h1);
+}
+
+h2 {
+  font-size: var(--library-font-size-h2);
+}
+
+h3 {
+  font-size: var(--library-font-size-lg);
+}
+
+small {
+  font-size: var(--library-font-size-sm);
+}

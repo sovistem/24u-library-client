@@ -1,0 +1,23 @@
+import { definePreset } from '@primeuix/themes'
+import Aura from '@primeuix/themes/aura'
+
+export const libraryPreset = definePreset(Aura, {
+  semantic: {
+    primary: {
+      50: 'color-mix(in srgb, var(--library-primary) 5%, white)',
+      100: 'color-mix(in srgb, var(--library-primary) 12%, white)',
+      200: 'color-mix(in srgb, var(--library-primary) 25%, white)',
+      300: 'color-mix(in srgb, var(--library-primary) 45%, white)',
+      400: 'color-mix(in srgb, var(--library-primary) 70%, white)',
+      500: 'var(--library-primary)',
+      600: 'var(--library-secondary)',
+      700: 'var(--library-tertiary)',
+      800: 'color-mix(in srgb, var(--library-tertiary) 80%, black)',
+      900: 'color-mix(in srgb, var(--library-tertiary) 60%, black)',
+      950: 'color-mix(in srgb, var(--library-tertiary) 40%, black)',
+    },
+    focusRing: {
+      width: '2px',
+    },
+  },
+})

@@ -16,6 +16,14 @@ describe('runtime configuration', () => {
     },
   )
 
+  it('normalizes the host and default port without adding a trailing slash', () => {
+    vi.stubGlobal('config', { apiOrigin: 'https://API.Test.com:443' })
+    expect(readExternalConfig()).toEqual({
+      valid: true,
+      config: { apiOrigin: 'https://api.test.com' },
+    })
+  })
+
   it.each([
     undefined,
     null,

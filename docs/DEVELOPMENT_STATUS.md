@@ -1,18 +1,27 @@
 # Stav vývoje frontendu Library
 
-17. 12. 2026 · Odevzdání 18. 12. 2026
+18. 12. 2026 · Odevzdání 18. 12. 2026
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1 a 2 dokončeny. Následuje 3.1, výběr primární barvy, fontu a mobilní navigace.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–4 dokončeny. Následuje 5.1, ověření OpenAPI a parametrů seznamu knih. Lokální API na 8080 má problém s DB, viz 4.9.
 
-Přednost mají P0, včetně společné instalace. Při nedostatku času odložit P2 a potom volitelné P1. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
+Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
+
+## Rozsah MVP podle [zadání](Zadani_web_fm_ux.pdf)
+
+- Veřejnost (5–6) – seznam s názvem, autorem a rokem vydání, detail po kliknutí s anotací a hodnocením, tisk celého seznamu i přes více stránek.
+- Administrace (7–8.13) – přihlášení, přidání knihy s validací a import připraveného `books.json`. Pro předání uvést cestu k funkčnímu vzorku. Zachovat ochranu relace, odhlášení a srozumitelné chyby.
+- Předání (9–10) – ověřit použitelnost a jednoduchý start z čistých klonů přes Docker Compose s Apache, PHP 8.x a SQL. Klient používá HTML, CSS, JavaScript a SCSS. Ověřit veřejnou dostupnost Git repozitářů a několik průběžných commitů.
+- Při časové tísni zachovat přístup ke všem knihám přes stránkování. Řazení a Smart Search (5.8–5.9) mohou počkat. Query, tisk a testy přizpůsobit dostupným funkcím. Editaci a mazání (8.14–8.20) řešit až po MVP.
+- CI zůstává součástí plánu předání podle dohody. Export, Playwright, Storybook a samostatná vlna rozšiřování testů jsou mimo aktuální plán.
 
 ## Dohody a pracovní volby
 
-- F-01 až F-04. Výchozí návrh je světlá Aura, petrolejová barva, lokální Inter a horizontální header. Přesný odstín a font potvrdit v 3.1 před přidáním fontové závislosti. SCSS má jeden zdroj barev. Primární je základ, sekundární hover, terciární stisk (:active). Pro tmavší odstíny použít sass:color a color.adjust, ověřit čitelnost a viditelný focus.
+- F-01 až F-04. Světlá Aura, petrolejová #096B72, lokální Inter a horizontální navigace dle 3.1. SCSS má jeden zdroj barev. Primární je základ, sekundární hover, terciární stisk (:active). Pro tmavší odstíny použít sass:color a color.adjust, ověřit čitelnost a viditelný focus.
 - F-05. TypeScript používá kebab-case.type.ts, např. environment.enum.ts, books.service.ts, books.store.ts a book-write.request.ts. Vue komponenty PascalCase.vue, třídy PascalCase, metody camelCase, asynchronní metody se suffixem Async. Kód a komentáře anglicky.
 - F-06 a F-07. Schémata Valibot v src/api/dto jsou zdrojem typů DTO. Výstup přes InferOutput, pro rozepsané formuláře DeepPartial<InferInput> nad příslušným schématem. LocalData drží pracovní kopii, inicializuje, resetuje a vrací buď chyby s cestami polí, nebo validovaný výstup pro službu. Rozlišit prázdný vstup, null a vynechanou hodnotu. Neodesílat částečný model. Pro odpovědi stačí schéma a výstup. Neplatnou odpověď hlásit odděleně od chyb uživatelského vstupu. Server validuje nezávisle.
+- U každého formuláře vznikají validační chyby při převodu formulářových dat na DTO. LocalData použije Valibot safeParse a podle celé cesty chyby (včetně vnořených polí) předá první přeloženou zprávu každému chybnému FormField. Při neúspěchu nic neodesílat, zachovat hodnoty a zaměřit první chybné pole. Při dalším přepočtu odstranit opravené chyby. Chyby bez vazby na pole zobrazit u formuláře. Ověřit více chyb najednou. API dostane jen úspěšně parsovaný výstup.
 - F-08. Bez modulů. Společná doprava v src/api/api.ts, src/api/services má jednu metodu pro každý používaný endpoint. Služby neřídí UI. Komponenty a Pinia setup stores používají Composition API. V src/views má každé datové view jeden vlastní store v src/stores. DashboardStore a BooksStore orchestrují načítání. Detail sdílí BooksStore. AuthStore a LayoutStore jsou společné. Čistě statická 404 nepotřebuje prázdný store. Načítání tabulky vyčlenit do composable až při opakovaném použití.
 - Při odchodu z view ukončit nepotřebné požadavky a sledování. Při návratu ověřit aktuálnost dat. URL je autorita pro query a ID. Koncept formuláře zůstává lokální. Přidání, editace, import a login bez samostatné URL.
 - F-09. Konfigurovat pouze origin API (`apiOrigin`), např. `http://localhost:8080` nebo `https://api.test.com`. Každá metoda služby uvádí celou cestu od kořene včetně `/api`. Při vývoji přímé volání s CORS, v Dockeru společný origin. Statické UI texty, validace, aria a tooltipy přes vue-i18n v češtině.
@@ -20,6 +29,8 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 - D-39. Pouze pro demo přijato riziko odcizení access tokenu při XSS. V localStorage jen access a absolutní expirace, v Pinia také identita. Refresh pouze v HttpOnly cookie. Úklid historie expirovaných relací zůstává samostatný návrh backendu.
 
 ## Implementační plán
+
+Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1–5.3, 6.1–6.5, 6.8–6.10 a 8.8–8.13. Výsledek evidovat u každého kroku. Kontroly 10.2–10.5 spojit do jednoho průchodu v prohlížeči.
 
 ## Vlna 1 – Základ projektu a závislosti · P0
 
@@ -92,7 +103,7 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
   - `src/__tests__/route-registry.spec.ts` – kontrola typů, chybějícího ID za běhu a segmentů neznámé URL.
   - Ověřeno 17. 12. 2026 – npm run build včetně typů, npm run test:unit -- --run (29/29), ESLint, Oxlint a Prettier. Zatím jen paměťový router.
 - [x] 2.3 Připravit typované cíle pro RouterLink, push a replace včetně query.
-  - `src/router/route-target.helper.ts`, `src/router/route-params.type.ts` – routeTo pro pojmenované cíle, volitelné BooksQuery pouze na katalogu a detailu. Aktuální query předává volající.
+  - `../src/helpers/route-target.helper.ts`, `src/router/route-params.type.ts` – routeTo pro pojmenované cíle, volitelné BooksQuery pouze na katalogu a detailu. Aktuální query předává volající.
   - `src/__tests__/app-root.spec.ts`, `src/__tests__/route-registry.spec.ts` – test odkazu, push a replace se zachováním query včetně diakritiky a ampersandu, kontrola typů.
   - Ověřeno 17. 12. 2026 – npm run build včetně typů, npm run test:unit -- --run (31/31), ESLint, Oxlint a Prettier. Normalizace vstupní URL patří do 5.4.
 - [x] 2.4 Registrovat routy s dynamickými importy všech stránek.
@@ -109,14 +120,14 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
   - `src/views/DashboardView.vue`, `src/views/BooksView.vue`, `../src/i18n/locales/cs.json`, `README.md` – zobrazení stavů a typované odkazy mezi stránkami před napojením API ve vlnách 4 a 5.
   - `src/__tests__/app-root.spec.ts` – test oddělených počtů, reaktivity a odkazů. Ověřeno 17. 12. 2026 přes npm run build včetně typů, npm run test:unit -- --run (33/33 v jsdom), ESLint, Oxlint a Prettier.
 - [x] 2.7 Pro /books/:id zachovat stejnou instanci katalogu, jeho store a pozici.
-  - `src/router/index.ts`, `src/router/scroll-behavior.helper.ts` – při navigaci uvnitř katalogu ponechat posun, při pohybu historií obnovit uloženou pozici. Ostatní stránky začínají nahoře.
+  - `src/router/index.ts`, `../src/helpers/scroll-behavior.helper.ts` – při navigaci uvnitř katalogu ponechat posun, při pohybu historií obnovit uloženou pozici. Ostatní stránky začínají nahoře.
   - `src/__tests__/app-root.spec.ts` – ověření identity BooksView a Pinia store, výsledků, předané query a pravidel posunu při změně ID a návratu.
   - `src/i18n/app.i18n.ts` – upraven import po souběžném přesunu překladu do locales.
   - 17. 12. 2026 – npm run build, Vitest 35/35, ESLint, Oxlint a Prettier prošly. Chrome na dočasně prodloužené stránce zachoval 830 px a query při push, zpět, vpřed i replace. Zopakovat s reálnou tabulkou a Drawerem ve vlně 6.
 - [x] 2.8 Odlišit neznámou URL od neexistující knihy v Draweru.
   - `src/views/{Books,NotFound}View.vue`, `src/components/BookDetailDrawer.vue`, `src/i18n/locales/cs.json` – samostatná 404 stránky, lazy Drawer nad katalogem, návrat se zachováním query.
   - `src/main.ts`, `src/externalconfig.ts` – základní Aura pro PrimeVue a předání validované konfigurace. Vlastní motiv ve vlně 3.
-  - `src/api/dto/book-detail.response.ts`, `src/api/services/books.service.ts`, `src/stores/books.store.ts` – minimální GET detailu (id a title), rozlišení neplatného UUID, 404 NOT_FOUND a jiných chyb, retry a rušení požadavků. Ve vlně 4 převést Axios na společné Api, ve vlně 6 rozšířit existující DTO a Drawer.
+  - `../src/model/dto`, `src/api/services/books.service.ts`, `src/stores/books.store.ts` – minimální GET detailu (id a title), rozlišení neplatného UUID, 404 NOT_FOUND a jiných chyb, retry a rušení požadavků. Ve vlně 4 převést Axios na společné Api, ve vlně 6 rozšířit existující DTO a Drawer.
   - `src/__tests__/app-root.spec.ts`, `README.md` – scénáře chyb a postup ověření. 17. 12. 2026 prošly npm run build, Vitest 38/38, ESLint, Oxlint a Prettier. Chrome potvrdil neplatné ID, focus a Escape se zachováním query. Odpovědi API simulovány, živá integrace čeká na CORS pro port 10000.
 - [x] 2.9 Ověřit historii, přímé odkazy, reload a oddělené chunky stránek.
   - `README.md`, `docs/DEVELOPMENT_STATUS.md` – výsledky kontrol a uzavření vlny. Aplikační kód beze změn.
@@ -138,29 +149,119 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 
 ## Vlna 3 – Vzhled, layout a responzivita · P0/P1
 
-- [ ] 3.1 Potvrdit konkrétní odstín primární barvy, font a mobilní navigaci.
-- [ ] 3.2 Nastavit světlý preset Aura a napojit motiv na společné barvy.
-- [ ] 3.3 Vytvořit styles/abstracts/_colors.scss, odvodit hover a active, doplnit typografii, mezery a CSS proměnné.
-- [ ] 3.4 Zavést mobile-first breakpoint mapu xs–xxl, mixiny a CSS proměnné dle UX_DESIGN.
-- [ ] 3.5 LayoutStore inicializovat měřením, přidat jeden ResizeObserver a cleanup.
-- [ ] 3.6 Zavést v-breakpoint, ověřit hranice a odpojení watcherů.
-- [ ] 3.7 Vytvořit header, navigaci a prostor pro přihlášení či avatar.
-- [ ] 3.8 Lokalizovat PrimeVue, tooltipy, aria popisky a stavy přes i18n.
-- [ ] 3.9 Sjednotit Toast, ConfirmDialog a pravidla pro chyby u polí.
-- [ ] 3.10 Ověřit kontrast, focus, ovládání klávesnicí, mobil a desktop.
+- [x] 3.1 Vybrat konkrétní odstín primární barvy, font a mobilní navigaci.
+  - `docs/DEVELOPMENT_STATUS.md` – volby vzhledu pro kroky 3.2, 3.3 a 3.7. Bez změny kódu a závislostí.
+  - Barvy – na bílém podkladu petrolejová `#096B72`. Pro hover a stisk odvodit přes `color.adjust` v HSL snížením světlosti o 4 a 8 procentních bodů. Výsledné odstíny nekopírovat do motivu jako samostatné konstanty. Focus zvýraznit samostatným obrysem.
+  - Typografie – lokální variabilní Inter s latin i latin-ext pro češtinu, fallback system-ui, sans-serif. Základ 1rem/1.5, běžný text 400, ovládací prvky 500, nadpisy 600. Instalaci a kontrolu českých znaků provést v 3.3.
+  - Navigace – od 768 px jeden řádek s Library, Domů, Knihy a přihlášením či avatarem. Pod 768 px v prvním řádku Library a účet, ve druhém dva stejně široké odkazy Domů a Knihy s výškou alespoň 44 px. Použít jednu navigaci s CSS rozložením. Aktivní sekci odlišit podtržením a přístupným označením, detail patří pod Knihy.
+  - Ověřeno 17. 12. 2026 – výpočet přes Sass a relativní jas sRGB. Kontrast s bílou je 6,25 : 1 v základu, 8,06 : 1 při hoveru (≈ #08595F) a 10,30 : 1 při stisku (≈ #06484C). Vizuální ověření po implementaci, zejména na 320, 767 a 768 px.
+- [x] 3.2 Nastavit světlý preset Aura a napojit motiv na společné barvy.
+  - `../src/assets/styles`, `../src/assets/styles` – společné barvy z kroku 3.3 zavedeny už nyní, aby motiv čerpal ze stejného zdroje jako vlastní SCSS.
+  - `../src/assets/styles`, `src/main.ts` – světlá Aura, stupnice 50–950 odvozená z CSS proměnných a 2px focus.
+  - `src/views/DashboardView.vue` – PrimeVue Button přes asChild zachovává RouterLink pro otevření katalogu.
+  - 17. 12. 2026 – npm run type-check, npm run build-only, npm run test:unit -- --run (38/38), ESLint, Oxlint a Prettier prošly. Chrome na preview ověřil základ, hover, CSS hodnotu stisku, focus klávesou Tab a kliknutí do katalogu.
+- [x] 3.3 Navázat na společné barvy z 3.2, doplnit typografii, mezery a CSS proměnné.
+  - `package.json`, `package-lock.json`, `public/licenses/inter.txt` – lokální Inter Variable 5.3.2 včetně licence OFL-1.1.
+  - `../src/assets/styles`, `../src/assets/styles`, `../src/assets/styles` – dvě znakové sady WOFF2, typografická stupnice, barvy pozadí a textu, mezery po 0,25rem.
+  - `src/layouts/AppLayout.vue`, `src/views/DashboardView.vue`, `README.md` – použití rozestupů a dokumentace proměnných.
+  - 17. 12. 2026 – npm run build, Vitest 38/38, ESLint, Oxlint, Prettier, produkční audit bez nálezů. Chrome načetl oba lokální soubory (HTTP 200), ověřeny české znaky přes FontFaceSet, řezy 400/500/600 a základ 16/24 px.
+- [x] 3.4 Zavést mobile-first breakpoint mapu xs–xxl, mixiny a CSS proměnné dle UX_DESIGN.
+  - `../src/assets/styles`, `../src/assets/styles` – jedna mapa pro breakpoint-up, breakpoint-down a šest CSS proměnných na :root. Neznámé názvy zastaví kompilaci.
+  - `src/layouts/AppLayout.vue`, `README.md` – použití mixinů pro odsazení 1 / 1,5 / 2 rem od xs / sm / lg a ukázka použití.
+  - `src/__tests__/breakpoints.spec.ts` – kontrola generování, hranic a neplatného názvu. 17. 12. 2026 prošly npm run build, Vitest 42/42, ESLint, Oxlint a Prettier. Chrome ověřil 320 px a každou další hranici i pixel pod ní bez překryvu nebo horizontálního přetečení Dashboardu.
+- [x] 3.5 LayoutStore inicializovat měřením, přidat jeden ResizeObserver a cleanup.
+  - `src/stores/layout.store.ts`, `src/layouts/AppLayout.vue` – čtení šířek z CSS, první měření, sledování rozměrů kořene a odpojení observeru.
+  - `src/__tests__/{app-root,breakpoints}.spec.ts` – přizpůsobení přesunu stylů a hlavičce, ověření vlastní hranice md, změn velikosti a odpojení.
+  - `eslint.config.ts`, `eslint.config.js`, `.prettierrc.json` – varování a automatická oprava více atributů na řádku ve Vue. JS konfigurace předává řízení TS.
+  - 18. 12. 2026 – build a Vitest 43/43, kontrola ESLint oprav v paměti. V rozpracované navigaci zůstává nepoužitá proměnná route. GUI WebStormu neověřeno.
+- [x] 3.6 Zavést v-breakpoint, ověřit hranice a odpojení watcherů.
+  - `src/directives/breakpoint.directive.ts`, `src/main.ts` – globální registrace, synchronizace třídy bp-* s LayoutStore a odpojení watcheru každého prvku při unmountu.
+  - `src/layouts/AppLayout.vue` – direktiva na kořeni layoutu pro responzivní styly.
+  - `src/__tests__/{app-root,breakpoint-directive}.spec.ts` – hranice včetně zlomkových šířek, zachování dynamických tříd, změny rozměrů a nezávislé odpojení prvků.
+  - 18. 12. 2026 – build, typová kontrola, Oxlint a Vitest 45/45 prošly. ESLint stále hlásí nepoužitou route v AppLayout a pět varování u atributů v BookDetailDrawer a DashboardView.
+- [x] 3.7 Vytvořit header, navigaci a prostor pro přihlášení či avatar.
+  - `src/layouts/AppLayout.vue` – zachováno logo a název Knihovna, typované odkazy, podtržení aktivní sekce a dva řádky pod 768 px. Přihlášení je do vlny 7 vypnuté.
+  - `src/i18n/locales/cs.json`, `src/__tests__/app-root.spec.ts` – přístupný název navigace a ověření aktivní sekce včetně detailu a 404.
+  - 18. 12. 2026 – build, Vitest 45/45, ESLint bez chyb s pěti staršími varováními. Chrome při 320, 767, 768 a 1280 px potvrdil rozložení a výšku odkazů 44 px.
+- [x] 3.8 Lokalizovat používané komponenty PrimeVue, tooltipy, aria popisky a stavy přes i18n.
+  - `src/i18n/app.i18n.ts`, `src/main.ts` – PrimeVue přebírá přístupný popisek zavíracího tlačítka z překladu common.close.
+  - `src/components/BookDetailDrawer.vue`, `src/views/DashboardView.vue` – nativní tooltip zavření ze stejného překladu, sjednocení volání t a zalomení atributů.
+  - `src/__tests__/app-root.spec.ts` – ověření českých popisků detailu, tooltipu, chybového a nenalezeného stavu a opakování požadavku.
+  - 18. 12. 2026 – build včetně typů, Vitest 45/45, ESLint a Oxlint bez nálezů.
+- [x] 3.9 Sjednotit Toast a chyby u polí. ConfirmDialog zapojit až při prvním použití.
+  - `src/main.ts`, `src/App.vue`, `src/composables/notification.composable.ts` – jeden Toast pro celou aplikaci. Do showSuccess (4 s) a showError (do zavření) předávat pouze přeložené, necitlivé zprávy o výsledku akce. Nepředávat syrové odpovědi API.
+  - `src/components/FormField.vue` – přeložený label a první přeložená chyba pod polem. Přes `v-slot="input"` a `v-bind="input"` na samotném vstupu propojit popisek a chybu. Po opravě chybu odstranit. Chyby polí neopakovat v Toastu.
+  - `src/__tests__/form-feedback.spec.ts` – ověření vazeb na vstup, odstranění chyby, zmizení úspěchu a ručního zavření chyby.
+  - 18. 12. 2026 – Vitest 47/47, typová kontrola, ESLint a Oxlint bez nálezů. Pole ověřeno na testovacím vstupu, první formulář přijde v kroku 7.5.
+- [x] 3.10 Ověřit kontrast, focus, ovládání klávesnicí, mobil a desktop.
+  - `src/views/BooksView.vue`, `src/__tests__/app-root.spec.ts` – po návratu z detailu bez aktivního prvku zaměřit nadpis bez posunu katalogu. Ověřeno po zavření tlačítkem a v Chromu přes Escape.
+  - `docs/DEVELOPMENT_STATUS.md`, `docs/AGENTS.md` – pravidlo mapování chyb z parsování DTO na pole budoucích formulářů.
+  - 18. 12. 2026 – Chrome, šířky 320, 375, 767, 768 a 1440 px bez vodorovného přetečení na Dashboardu, v katalogu, detailu s neplatným ID a 404. Na desktopu Tab, Shift+Tab, Enter, Escape a udržení focusu v Draweru. Kontrast bílé na primární 6,25:1, textu na pozadí 12,93:1, primárního obrysu na pozadí 5,87:1. Build a Vitest 47/47. Fyzický mobil ani čtečka neověřeny.
+
+### Souhrn vlny 3 – dokončeno 10/10
+
+- 3.1 Vybrány barvy, Inter a rozložení navigace.
+- 3.2 Světlý motiv Aura používá společné barvy.
+- 3.3 Lokální font, typografie a mezery.
+- 3.4 SCSS breakpointy a CSS proměnné.
+- 3.5 LayoutStore s jedním ResizeObserverem.
+- 3.6 Direktiva v-breakpoint a odpojení watcherů.
+- 3.7 Responzivní hlavička s místem pro účet.
+- 3.8 České popisky, tooltip a stavy.
+- 3.9 Toast a FormField. ConfirmDialog až při prvním použití.
+- 3.10 Ověření kontrastu, klávesnice a rozložení, oprava návratu focusu.
 
 ## Vlna 4 – API a Dashboard · P0
 
-- [ ] 4.1 Ověřit přes Valibot HTTP(S) origin dle F-09 (schéma, host a volitelný port bez cesty, přihlašovacích údajů, query a fragmentu). Ověřit složení URL bez zdvojení /api, CORS a credentials z portů 5173 a 10000 proti API na 8080.
-- [ ] 4.2 Založit společnou třídu Api s Axios instancí, služby bez přímé vazby na UI.
-- [ ] 4.3 Přidat typované operace a RequestOptions podle skutečného použití.
-- [ ] 4.4 Zavést Valibot schémata odpovědí a mapování API chyb včetně neznámého kódu a neplatné odpovědi.
-- [ ] 4.5 Podporovat AbortSignal a timeout, rozlišit zrušení od síťové chyby.
-- [ ] 4.6 Přidat statistics.service.ts a schéma GET /api/statistics.
-- [ ] 4.7 V DashboardStore načíst totalBooks, zobrazit načítání, chybu a odkaz na katalog i při selhání. Nezaměnit chybu za nulu.
-- [ ] 4.8 Načíst GET /api/capabilities a limity importu.
-- [ ] 4.9 Ověřit první průchod proti reálnému backendu včetně výpadku.
-- [ ] 4.10 Připravit úzce zaměřený helper pro záznam access tokenu a expirace dle D-39.
+- [x] 4.1 Ověřit přes Valibot HTTP(S) origin dle F-09 (schéma, host a volitelný port bez cesty, přihlašovacích údajů, query a fragmentu). Ověřit složení URL bez zdvojení /api, CORS a credentials z portů 5173 a 10000 proti API na 8080.
+  - `src/__tests__/externalconfig.spec.ts` – ověřena normalizace hostu a výchozího portu. Stávající Valibot schéma i skládání URL v BooksService vyhovují.
+  - `README.md` – opraven výchozí povolený origin. Port 5173 slouží jako negativní kontrola.
+  - 18. 12. 2026 – Chrome a skutečný backend na localhost:8080 v izolovaném Compose. Z portu 10000 statistiky 200, detail neexistujícího UUID na /api/books/{id} 404 převeden na null. Preflight 204, refresh bez relace 401. Testovací cookie odeslána jen s credentials include. Z 5173 preflight 204 bez povolujících hlaviček, prohlížeč zablokoval čtení i následný POST. Platnou relaci ověřit ve vlně 7.
+  - Výchozí Compose selhal při pokusu MariaDB založit uživatele root podruhé. Pro test použit samostatný databázový účet. Backend ani jeho .env neupravovány.
+- [x] 4.2 Založit společnou třídu Api s Axios instancí, služby bez přímé vazby na UI.
+  - `src/api/api.ts`, `src/main.ts` – jedna instance AnonymousApi s Axios klientem vzniká po ověření apiOrigin. Připravená třída AuthenticatedApi zatím nepřidává autentizaci a nepoužívá se.
+  - `src/stores/books.store.ts`, `src/components/BookDetailDrawer.vue` – klient se předává přes Pinia setup store, komponenta už neřeší origin.
+- [x] 4.3 Přidat typované operace a RequestOptions podle skutečného použití.
+  - `src/api/api.ts`, `src/api/services/books.service.ts` – getAsync vyžaduje cestu začínající /api/ a výstupní schéma, služba určuje celou cestu. RequestOptions obsahuje signal a timeout. Další metody až při použití.
+- [x] 4.4 Zavést Valibot schémata odpovědí a mapování API chyb včetně neznámého kódu a neplatné odpovědi.
+  - `src/api/api-error.class.ts`, `src/api/api.ts` – Valibot ověřuje úspěch a Problem Details včetně shody HTTP statusu. Neznámý kód zůstane obecnou HTTP chybou. Zachovány cesty chyb polí bez zobrazování serverového textu.
+  - `src/api/services/books.service.ts`, `src/__tests__/app-root.spec.ts` – pouze 404 s kódem NOT_FOUND značí chybějící knihu. Ověřena i 404 z brány a opakování požadavku.
+- [x] 4.5 Podporovat AbortSignal a timeout, rozlišit zrušení od síťové chyby.
+  - `src/api/api.ts`, `src/stores/books.store.ts` – výchozí timeout 30 s, rozlišení zrušení, timeoutu a síťové chyby. Zrušený požadavek nemění stav detailu.
+  - `src/__tests__/{api.spec,axios-adapter.helper}.ts` – ověření výstupu, chyb a zrušení před odesláním i za běhu přes testovací adaptér Axiosu.
+  - 18. 12. 2026 – pro 4.2–4.5 build, typová kontrola, Vitest 58/58, Oxlint, ESLint a kontrola diffu prošly. Integrační průchod nového klienta proti serveru v kroku 4.9.
+- [x] 4.6 Přidat statistics.service.ts a schéma GET /api/statistics.
+  - `src/api/services/statistics.service.ts`, `src/model/dto/statistics.response.ts` – veřejný GET přes AnonymousApi. Valibot přijme pouze nezáporný celočíselný totalBooks.
+- [x] 4.7 V DashboardStore načíst totalBooks, zobrazit načítání, chybu a odkaz na katalog i při selhání. Nezaměnit chybu za nulu.
+  - `src/stores/dashboard.store.ts`, `src/views/DashboardView.vue`, `src/i18n/locales/cs.json` – načtení při každé návštěvě, zrušení při odchodu, chybová zpráva s opakováním a stále dostupný odkaz na katalog.
+  - `src/__tests__/app-root.spec.ts`, `README.md` – testy a popis chování při prázdném katalogu a výpadku API.
+  - 18. 12. 2026 – pro 4.6–4.7 build včetně typů, Vitest 61/61, ESLint a Oxlint prošly. Testovací adaptér Axiosu, reálný server v kroku 4.9.
+- [x] 4.8 Načíst GET /api/capabilities a limity importu.
+  - `src/api/services/capabilities.service.ts`, `src/model/dto/capabilities.response.ts` – veřejný GET přes AnonymousApi, Valibot ověřuje limity podle OpenAPI a příznak export.enabled.
+  - `src/views/BooksView.vue`, `src/stores/books.store.ts` – načtení na pozadí při vstupu do katalogu, zrušení při odchodu. Při chybě nepoužívat staré limity. Zobrazení v dialogu přijde v kroku 8.9.
+  - `src/__tests__/app-root.spec.ts` – snížené limity nasazení a odmítnutí neplatné odpovědi bez blokování katalogu.
+  - 18. 12. 2026 – testovací adaptér Axiosu, Vitest 62/62, build včetně typů, ESLint a Oxlint. Reálný backend v kroku 4.9.
+- [x] 4.9 Ověřit první průchod proti reálnému backendu včetně výpadku.
+  - 18. 12. 2026 – Chrome, klient na localhost:10000. API na 8080 vrací health a capabilities 200 (5 MiB, 1000 položek), statistiky a knihy 500. Dashboard ponechal odkaz na katalog a možnost opakování.
+  - Dočasný Compose se stejným backendem na 18081 a vlastní MariaDB – ověřeny počty 0 a 1, detail Duna, chybějící kniha 404 i načtení limitů. Pouze v testovací kartě přesměrovány požadavky na nedostupný port 18080. Katalog zůstal dostupný, limity se vyčistily, detail zobrazil chybu místo 404. Po obnově uspělo opakování statistik a načtení limitů.
+  - Otevřený bod lokálního prostředí – PDO přes localhost hlásí 2002. Přes 127.0.0.1:3306 se připojí, ale chybí tabulka library.books (1146). Před migracemi potvrdit cílovou DB. Bez změny aplikace, lokální konfigurace a uživatelských dat. Pouze záznam v `docs/DEVELOPMENT_STATUS.md`.
+- [x] 4.10 Připravit úzce zaměřený helper pro záznam access tokenu a expirace dle D-39.
+  - `src/helpers/access-token.helper.ts` – pod klíčem library.accessToken pouze accessToken a expiresAt v milisekundách od epochy. Valibot kontroluje záznam, čtení neprodlužuje expiraci. Při selhání zápisu vrací platný záznam pro budoucí AuthStore.
+  - `src/__tests__/access-token.spec.ts` – výměna a smazání záznamu, hranice expirace, neplatná data a výpadek úložiště.
+  - 18. 12. 2026 – Vitest 71/71, build včetně typů, ESLint, Oxlint a Prettier prošly. Zapojení do relace a koordinace záložek ve vlně 7.
+
+### Souhrn vlny 4 – dokončeno 10/10
+
+- 4.1 Ověřeny origin, URL, CORS a cookies.
+- 4.2 Společná třída Api s Axios instancí.
+- 4.3 Typovaný GET a RequestOptions.
+- 4.4 Validace odpovědí a mapování API chyb.
+- 4.5 Rušení požadavků, timeout a síťové chyby.
+- 4.6 Služba a schéma statistik.
+- 4.7 Dashboard s počtem knih a opakováním při chybě.
+- 4.8 Načítání capabilities a limitů importu.
+- 4.9 Ověřen reálný backend i výpadek. Lokální DB na výchozím prostředí zůstává k dořešení.
+- 4.10 Helper pro access token a absolutní expiraci.
 
 ## Vlna 5 – Veřejný katalog · P0/P1
 
@@ -199,7 +300,7 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 - [ ] 7.5 Login Dialog s LocalData, obecným hlášením a ochranou proti dvojímu odeslání.
 - [ ] 7.6 Ověřit identitu přes /api/auth/me, admin UI zpřístupnit až po ověření.
 - [ ] 7.7 Avatar, menu, logout, vyčištění admin stavu při zachování katalogu. Ošetřit 409 i nepotvrzený logout.
-- [ ] 7.8 Bearer posílat jen na určené chráněné endpointy vlastního API.
+- [ ] 7.8 AuthenticatedApi přidává hlavičku `Authorization: Bearer <accessToken>` pouze pro určené chráněné endpointy vlastního API. AnonymousApi ji nepřidává.
 - [ ] 7.9 Refresh přes HttpOnly cookie, spočítat absolutní expiraci z expiresIn a nahradit celý záznam.
 - [ ] 7.10 Sdílet jednu probíhající refresh promise uvnitř záložky.
 - [ ] 7.11 401 řešit nejvýše jedním bezpečným opakováním ve stejné relaci, bez retry při 403, ztraceném refreshi nebo timeoutu zápisu.
@@ -235,11 +336,11 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 ## Vlna 9 – Optimalizace a společný balíček · P0/P1
 
 - [ ] 9.1 Změřit produkční JS a CSS včetně gzip.
-- [ ] 9.2 Analyzovat závislosti, duplicity a chunky nástrojem kompatibilním s Vite.
+- [ ] 9.2 P1 – při podezřelé velikosti buildu analyzovat závislosti, duplicity a chunky nástrojem kompatibilním s Vite.
 - [ ] 9.3 Ověřit individuální importy PrimeVue a odstranění nepoužitých komponent.
 - [ ] 9.4 Zkontrolovat skutečné síťové požadavky pro Dashboard, Books a detail.
-- [ ] 9.5 Podle měření odložit Drawer, login, formulář a import do okamžiku použití.
-- [ ] 9.6 Upravit rozdělení chunků jen při měřitelném přínosu.
+- [ ] 9.5 P1 – podle měření odložit Drawer, login, formulář a import do okamžiku použití.
+- [ ] 9.6 P1 – upravit rozdělení chunků jen při měřitelném přínosu.
 - [ ] 9.7 Prověřit CSS, ikony, fonty a nevyužité assets. Zachovat předepsaná licenční a autorská oznámení MIT v distribuci.
 - [ ] 9.8 Ověřit produkční sestavení přes preview.
 - [ ] 9.9 Integrovat npm ci a build do multi-stage Docker buildu serveru, dist do Apache bez Node runtime.
@@ -248,7 +349,7 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 
 ## Vlna 10 – Integrace, dokumentace a vydání · P0
 
-- [ ] 10.1 Porovnat aplikaci s požadavky a zaznamenat mezery.
+- [ ] 10.1 Porovnat aplikaci s PDF, ověřit dostupnost vzorku books.json, veřejnost repozitářů a historii commitů. Zapsat mezery.
 - [ ] 10.2 Projít veřejný katalog, detail, tisk a výpadek API.
 - [ ] 10.3 Projít login, administraci, import, logout a souběhy.
 - [ ] 10.4 Ověřit mobil, klávesnici, focus a čitelnost.
@@ -260,12 +361,4 @@ Přednost mají P0, včetně společné instalace. Při nedostatku času odloži
 - [ ] 10.10 Ověřit plný Docker setup z čistých klonů obou repozitářů.
 - [ ] 10.11 Sladit obě README, odkazy, revize, společná rozhodnutí a skutečný stav.
 - [ ] 10.12 Finální review, známá omezení a podklady k předání.
-
-## Vlna 11 – Volitelná rozšíření · P2
-
-- [ ] 11.1 Export JSON po podpoře backendem a test zpětného importu.
-- [ ] 11.2 Rozšířit Vitest testy store, schémat a komponent.
-- [ ] 11.3 Playwright pro klíčové scénáře a více záložek.
-- [ ] 11.4 Storybook pouze pro vlastní komponenty jako dev nástroj.
-- [ ] 11.5 CI pro build, testy a audit.
-- [ ] 11.6 Další UX úpravy podle výsledků testování.
+- [ ] 10.13 Zapojit CI z lockfile pro lint, typovou kontrolu, Vitest, build a audit. Ověřit výsledek běhu.

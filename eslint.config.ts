@@ -29,4 +29,14 @@ export default defineConfigWithVueTs(
   ...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
 
   skipFormatting,
+  {
+    name: 'app/vue-attributes',
+    files: ['**/*.vue'],
+    rules: {
+      'vue/max-attributes-per-line': ['warn', { singleline: 1, multiline: 1 }],
+      'vue/first-attribute-linebreak': ['warn', { singleline: 'ignore', multiline: 'below' }],
+      'vue/html-closing-bracket-newline': ['warn', { singleline: 'never', multiline: 'always' }],
+      'vue/html-indent': ['warn', 2],
+    },
+  },
 )

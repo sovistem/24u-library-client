@@ -8,3 +8,9 @@ export const i18n = createI18n({
   fallbackLocale: false,
   messages: { cs },
 })
+
+export const primeVueLocale = {
+  aria: {
+    close: i18n.global.t('common.close'),
+  },
+}

@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
-import { routeTo } from '@/router/route-target.helper'
+import { routeTo } from '@/helpers/route-target.helper.ts'
 
 const { t } = useI18n()
 </script>

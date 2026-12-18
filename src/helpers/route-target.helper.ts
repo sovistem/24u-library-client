@@ -1,5 +1,5 @@
-import { Route } from './route.enum'
-import type { BooksQuery, RouteTarget } from './route-params.type'
+import { Route } from '../router/route.enum.ts'
+import type { BooksQuery, RouteTarget } from '../router/route-params.type.ts'
 
 export const routeTo = {
   dashboard(): RouteTarget<Route.Dashboard> {

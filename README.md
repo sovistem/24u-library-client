@@ -2,7 +2,7 @@
 
 Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. PrimeVue, Sass and Axios are installed for the upcoming UI and API work.
 
-**Expected result as of 17 December 2026:** the browser tab reads **Library – katalog knih** and the dashboard shows the same heading. Select **Otevřít katalog** to open the catalog and **Domů** to return. The book count displays **Údaj není k dispozici** until the statistics API is connected. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search, full book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
+**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search, full book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
 
 ## Quick start
 
@@ -58,7 +58,7 @@ curl -fsS http://localhost:8080/api/statistics
 
 Expect `{"status":"ok"}` and a JSON object with a numeric `totalBooks` field. A 404 at the API root is expected. Run Vite separately from the client directory. The combined Apache image serving both the client and API is planned for phase 9.
 
-**Before requesting a book from the browser**, add `http://localhost:10000` to both `cors.allowedOrigins` and `auth.csrf.trustedOrigins` in the server's `config/appsettings.development.yaml`. The current defaults allow the Vite origin on port 5173. Restart the backend after editing the configuration and rebuild the image if it contains a copy of that file. Use `localhost` consistently for both services. A successful curl request alone does not verify browser permissions.
+The backend development configuration allows credentialed requests from `http://localhost:10000` by default. Use `localhost` consistently for both services. Chrome blocks cross-origin reads from `http://localhost:5173` with these defaults, even if an OPTIONS request returns 204. To use a different frontend port, add the exact origin to both `cors.allowedOrigins` and `auth.csrf.trustedOrigins` in the server's `config/appsettings.development.yaml`. Restart the backend and rebuild its image if it contains a copy of that file.
 
 ## Runtime configuration
 
@@ -89,16 +89,40 @@ The client groups files by responsibility. The table shows where to add each fil
 | `src/stores/` | Pinia setup stores for view data, authentication and layout | `books.store.ts` |
 | `src/api/` | Shared HTTP client | `api.ts` |
 | `src/api/services/` | One method per endpoint | `books.service.ts` |
-| `src/api/dto/` | Valibot schemas and inferred API types | `book-write.request.ts` |
-| `src/local-data/` | Editable form state and validation | `book-form.data.ts` |
+| `src/model/dto` | Valibot schemas and inferred API types | `book-write.request.ts` |
+| `src/model/local-data` | Editable form state and validation | `book-form.data.ts` |
 | `src/helpers/` | Shared utilities | `local-storage.helper.ts` |
 | `src/i18n/` | Czech UI messages | `cs.json` |
-| `src/styles/abstracts/` | SCSS variables and mixins | `_colors.scss` |
+| `src/assets/styles` | SCSS variables and mixins | `_colors.scss` |
 | `src/__tests__/` | Unit and component tests | `app-root.spec.ts` |
 
 Use PascalCase for Vue filenames and types, and `kebab-case.type.ts` for TypeScript files. Entry points (`main.ts`, `router/index.ts`), `externalconfig.ts` and `api/api.ts` keep their designated names. Use camelCase for methods and append `Async` to asynchronous methods. Use `@/` to import across directories under `src`.
 
 Dashboard and Books each use a Pinia setup store. The dashboard tracks the total book count, while the catalog tracks the number of matching results. The book detail drawer will share the catalog store. Keep draft data local to the form and pass only validated output to API services.
+
+## Typography and spacing
+
+The client serves Inter Variable from the same origin. Vite bundles the Latin and extended Latin WOFF2 subsets for Czech text. The [Inter license](public/licenses/inter.txt) ships with the build. The fallback stack is `system-ui, sans-serif`.
+
+Use the `--library-*` properties in `src/assets/styles` and `src/assets/styles`. Each spacing step is 0.25rem. For example, `var(--library-space-4)` is 1rem. Available steps are 1, 2, 3, 4, 5, 6, 8, 10 and 12.
+
+## Responsive layout
+
+Define widths once in [the SCSS breakpoint map](src/assets/styles/abstracts/_breakpoints.scss). Write base styles for small screens and use inclusive minimum widths for larger screens.
+
+```scss
+@use '@/assets/styles/abstracts/breakpoints' as bp;
+
+.toolbar {
+  display: grid;
+
+  @include bp.breakpoint-up(md) {
+    display: flex;
+  }
+}
+```
+
+`breakpoint-up(md)` starts at 768px. For a rule that applies strictly below that width, use `breakpoint-down(md)`. The global stylesheet generates `--breakpoint-xs` through `--breakpoint-xxl` on `:root` for JavaScript consumers. Use the mixins in media queries.
 
 ## Checks and production build
 

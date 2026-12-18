@@ -1,0 +1,55 @@
+@use 'abstracts/breakpoints' as bp;
+@use 'abstracts/colors';
+@use 'base/typography';
+
+@use 'sass:map';
+@use '@fontsource-variable/inter/scss' as inter;
+
+@each $subset in latin, latin-ext {
+  @font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('@fontsource-variable/inter/files/inter-#{$subset}-wght-normal.woff2') format('woff2');
+    unicode-range: map.get(inter.$unicode, $subset);
+  }
+}
+
+:root {
+  @include bp.breakpoint-properties;
+
+  color-scheme: light;
+  --library-primary: #{colors.$primary};
+  --library-secondary: #{colors.$secondary};
+  --library-tertiary: #{colors.$tertiary};
+  --library-background: #{colors.$background};
+  --library-surface: #{colors.$surface};
+  --text-black: #{colors.$text};
+  --text-white: #{colors.$text-white};
+
+  @each $step in 1, 2, 3, 4, 5, 6, 8, 10, 12 {
+    --library-space-#{$step}: #{$step * 0.25rem};
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--library-background);
+  color: var(--text-black);
+}
+
+a {
+  text-decoration: none;
+}
+
+:where(a, button):focus-visible {
+  outline: 2px solid var(--library-primary);
+  outline-offset: 2px;
+}

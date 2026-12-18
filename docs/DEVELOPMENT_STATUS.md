@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–4 dokončeny. Následuje 5.1, ověření OpenAPI a parametrů seznamu knih. Lokální API na 8080 má problém s DB, viz 4.9.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–5 dokončeny. Následuje 6.1, doplnění DTO a služby detailu knihy. Lokální seznam knih na 8080 již odpovídá HTTP 200.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -265,18 +265,56 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 
 ## Vlna 5 – Veřejný katalog · P0/P1
 
-- [ ] 5.1 Ověřit skutečné OpenAPI a parametry seznamu.
-- [ ] 5.2 Definovat Valibot schémata položky, stránky a parametrů.
-- [ ] 5.3 Přidat metodu GET /api/books v books.service.ts.
-- [ ] 5.4 Normalizovat URL query search, page, pageSize, sortBy a sortDirection.
-- [ ] 5.5 V BooksStore řídit načítání, výsledky, chyby a životní cyklus požadavků podle query.
-- [ ] 5.6 Zapojit PrimeVue DataTable v lazy režimu s názvem, autorem a rokem.
-- [ ] 5.7 Stránkovat na serveru, výchozí velikost 10, maximum dle API.
-- [ ] 5.8 Řadit na serveru, při změně řazení, filtru či velikosti vrátit první stránku.
-- [ ] 5.9 Smart Search s debounce 300 ms, při psaní používat replace.
-- [ ] 5.10 Rušit staré požadavky a ignorovat opožděné odpovědi.
-- [ ] 5.11 Rozlišit načítání, prázdný katalog, žádné shody a chybu s opakováním.
-- [ ] 5.12 Ověřit mobil, klávesnici, rychlé psaní, sdílený odkaz a historii.
+- [x] 5.1 Ověřit skutečné OpenAPI a parametry seznamu.
+  - Bez změny kódu. Ověřen živý /api/openapi.json, CatalogQuery a GET /api/books na localhost:8080. Výchozí stránka 1 po 10 knihách i dotaz s diakritikou, znakem & a pageSize 100 vrátily 200. Prázdný katalog má totalPages 0. Velikost 101 vrátila 422 VALIDATION_FAILED (pageSize OUT_OF_RANGE).
+- [x] 5.2 Definovat Valibot schémata položky, stránky a parametrů.
+  - `src/model/dto/book-list.request.ts`, `book-list.response.ts`, `src/router/route-params.type.ts` – společné schéma parametrů pro službu a typ BooksQuery, položky s autorem a hodnocením, stránkování.
+  - `src/model/dto/book-id.schema.ts`, `book-detail.response.ts` – sdílená validace UUID v7 pro detail a seznam.
+- [x] 5.3 Přidat metodu GET /api/books v books.service.ts.
+  - `src/api/api.ts`, `src/api/services/books.service.ts` – getBooksAsync ověří parametry, předá je Axiosu přes params a vrátí validovanou stránku knih.
+  - `src/__tests__/books-service.spec.ts` – výchozí hodnoty, prázdný výsledek, filtrování, řazení, signal, neplatné vstupy a hodnocení.
+  - 18. 12. 2026 – build včetně typů, Vitest 77/77, Oxlint a ESLint prošly. Neprázdná stránka ověřena přes testovací adaptér, lokální katalog byl prázdný.
+- [x] 5.4 Normalizovat URL query search, page, pageSize, sortBy a sortDirection.
+  - `src/helpers/books-query.helper.ts`, `src/views/BooksView.vue` – ověření každého parametru podle DTO, oříznutí hledání, odstranění neplatných, duplicitních, neznámých a výchozích parametrů přes replace. Při opravě zůstane ID detailu a hash.
+- [x] 5.5 V BooksStore řídit načítání, výsledky, chyby a životní cyklus požadavků podle query.
+  - `src/stores/books.store.ts`, `src/views/BooksView.vue` – načtení stránky při změně normalizovaného dotazu, stav načítání a chyby, zrušení při změně dotazu i odchodu. Detail sám seznam nenačítá znovu.
+  - `src/__tests__/app-root.spec.ts` – kontrola přímého odkazu, zachování seznamu, souběhu požadavků a zotavení po chybě.
+  - 18. 12. 2026 – build včetně typů, Vitest 79/79, ESLint a Oxlint prošly. Chrome a API na 8080 – oprava URL, změna hledání a řazení, Zpět. Každý dotaz jednou, tři odpovědi 200 s nulovým počtem výsledků.
+- [x] 5.6 Zapojit PrimeVue DataTable v lazy režimu s názvem, autorem a rokem.
+  - `src/views/BooksView.vue` – tři řaditelné sloupce, název odkazuje na detail se zachovanou query. Menší mezery na mobilu.
+  - `src/__tests__/app-root.spec.ts` – ověřen autor, rok a odkaz na knihu ze druhé stránky.
+- [x] 5.7 Stránkovat na serveru, výchozí velikost 10, maximum dle API.
+  - `src/views/BooksView.vue` – stránkovač nad serverovým počtem, volby 10/20/50/100 a případná další platná velikost z odkazu. Stránkovač se připojí až s výsledky, aby načtení samo nezměnilo routu detailu.
+  - `src/i18n/app.i18n.ts`, `src/i18n/locales/cs.json` – české přístupné popisky stránkování a velikosti stránky.
+- [x] 5.8 Řadit na serveru, při změně řazení, filtru či velikosti vrátit první stránku.
+  - `src/views/BooksView.vue`, `src/__tests__/app-root.spec.ts` – změny řazení a velikosti přes typovanou navigaci s návratem na první stránku a zachováním hledání. Reset při zadání nového filtru patří k 5.9.
+  - 18. 12. 2026 – Chrome při 320, 375 a 1280 px s ukázkovým řádkem v testovací kartě. Prázdný lokální katalog vrátil 200 pro 10 i 20 knih. Vícestránková data a řazení ověřeny přes testovací adaptér. Vitest 80/80, build včetně typů, ESLint a Oxlint.
+- [x] 5.9 Smart Search s debounce 300 ms, při psaní používat replace a vrátit první stránku.
+  - `src/views/BooksView.vue`, `src/i18n/locales/cs.json` – jedno pole pro název, autora a rok. Po pauze v psaní upravit URL, zachovat řazení a velikost stránky. Při navigaci nebo odchodu zrušit časovač.
+- [x] 5.10 Rušit staré požadavky a ignorovat opožděné odpovědi.
+  - `src/__tests__/app-root.spec.ts` – ověřen doběh starého požadavku po úspěchu nového. Stávající AbortController a kontrola signálu v BooksStore z kroku 5.5 stačí.
+- [x] 5.11 Rozlišit načítání, prázdný katalog, žádné shody a chybu s opakováním.
+  - `src/views/BooksView.vue`, `src/i18n/locales/cs.json` – lokalizované stavy tabulky, opakování stejného dotazu a návrat na první stránku z odkazu mimo rozsah.
+  - `src/__tests__/app-root.spec.ts`, `README.md` – testy prodlevy, navigace, chyb a obnovy. Aktualizován popis katalogu.
+  - 18. 12. 2026 – Vitest 82/82, build včetně typů, ESLint, Oxlint a Prettier prošly. Chrome a API na 8080 – rychlé zadání Čapek odeslalo jediný dotaz, vymazání obnovilo tři knihy. Ověřen nulový výsledek i návrat z neexistující stránky.
+- [x] 5.12 Ověřit mobil, klávesnici, rychlé psaní, sdílený odkaz a historii.
+  - 18. 12. 2026 – krátká kontrola v Chromu proti lokálnímu API. Sdílený odkaz na hledání Duna fungoval i při simulované šířce 320 px bez přetečení stránky. Rychlé zadání Čapek odeslalo jediný dotaz bez nové položky historie. Tab a Enter změnily řazení, Zpět a Vpřed obnovily autora a název při zachování filtru i velikosti stránky.
+  - Pouze zápis do `docs/DEVELOPMENT_STATUS.md`. Bez změny kódu.
+
+### Souhrn vlny 5 – dokončeno 12/12
+
+- 5.1 Ověřen kontrakt seznamu knih.
+- 5.2 Valibot schémata parametrů, položek a stránky.
+- 5.3 Služba GET /api/books.
+- 5.4 Normalizace URL query.
+- 5.5 Načítání katalogu v BooksStore.
+- 5.6 PrimeVue DataTable s odkazy na detail.
+- 5.7 Serverové stránkování.
+- 5.8 Serverové řazení a návrat na první stránku.
+- 5.9 Smart Search s prodlevou 300 ms.
+- 5.10 Rušení požadavků a ignorování opožděných odpovědí.
+- 5.11 Stavy tabulky a opakování požadavku.
+- 5.12 Kontrola mobilní šířky, klávesnice, psaní, odkazů a historie.
 
 ## Vlna 6 – Detail a tisk · P0
 

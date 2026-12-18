@@ -32,10 +32,18 @@
     "notFound": "Kniha nebyla nalezena.",
     "loadError": "Knihu se nepodařilo načíst.",
     "results": "Počet výsledků: {count}",
+    "previousPage": "Předchozí stránka",
+    "nextPage": "Další stránka",
+    "rowsPerPage": "Knih na stránku",
     "title": "Název",
     "author": "Autor",
     "publicationYear": "Rok vydání",
     "search": "Vyhledat knihy",
+    "searchPlaceholder": "Název, autor nebo rok vydání",
+    "empty": "V katalogu zatím nejsou žádné knihy.",
+    "noMatches": "Hledání neodpovídá žádná kniha.",
+    "catalogError": "Katalog se nepodařilo načíst.",
+    "firstPage": "Zpět na první stránku",
     "print": "Vytisknout seznam"
   },
   "auth": {

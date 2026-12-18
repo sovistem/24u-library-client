@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 import { inject, ref } from 'vue'
 
 import { anonymousApiKey } from '@/api/api'
-import { getBookAsync } from '@/api/services/books.service'
+import { getBookAsync, getBooksAsync } from '@/api/services/books.service'
 import { getCapabilitiesAsync } from '@/api/services/capabilities.service'
+import type { BooksQuery } from '@/model/dto/book-list.request'
+import type { BookList } from '@/model/dto/book-list.response'
 import type { Capabilities } from '@/model/dto/capabilities.response'
 
 type BookDetail = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; title: string }
@@ -14,8 +16,11 @@ export const useBooksStore = defineStore('books', () => {
 
   const capabilities = ref<Capabilities | null>(null)
   const capabilitiesFailed = ref(false)
-  const totalItems = ref<number | null>(null)
+  const catalog = ref<BookList | null>(null)
+  const catalogLoading = ref(false)
+  const catalogFailed = ref(false)
   const detail = ref<BookDetail | null>(null)
+  let catalogRequest: AbortController | undefined
   let detailRequest: AbortController | undefined
 
   const loadCapabilitiesAsync = async (signal: AbortSignal) => {
@@ -26,6 +31,32 @@ export const useBooksStore = defineStore('books', () => {
       if (!signal.aborted) capabilities.value = result
     } catch {
       if (!signal.aborted) capabilitiesFailed.value = true
+    }
+  }
+
+  function cancelCatalogRequest() {
+    catalogRequest?.abort()
+    catalogRequest = undefined
+    catalogLoading.value = false
+  }
+
+  const loadCatalogAsync = async (query: BooksQuery) => {
+    cancelCatalogRequest()
+    catalogRequest = new AbortController()
+    const { signal } = catalogRequest
+    catalog.value = null
+    catalogLoading.value = true
+    catalogFailed.value = false
+    try {
+      const result = await getBooksAsync(api, query, { signal })
+      if (!signal.aborted) catalog.value = result
+    } catch {
+      if (!signal.aborted) catalogFailed.value = true
+    } finally {
+      if (!signal.aborted) {
+        catalogRequest = undefined
+        catalogLoading.value = false
+      }
     }
   }
 
@@ -53,7 +84,11 @@ export const useBooksStore = defineStore('books', () => {
     capabilities,
     capabilitiesFailed,
     loadCapabilitiesAsync,
-    totalItems,
+    catalog,
+    catalogLoading,
+    catalogFailed,
+    loadCatalogAsync,
+    cancelCatalogRequest,
     detail,
     loadDetailAsync,
     clearDetail,

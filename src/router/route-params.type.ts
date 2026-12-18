@@ -1,5 +1,6 @@
 import type { RouteRecordInfo } from 'vue-router'
 
+import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { Route } from './route.enum'
 import type { routePaths } from './route.registry'
 
@@ -12,13 +13,7 @@ export type RouteParams = {
   [Route.NotFound]: { pathMatch: string[] }
 }
 
-export type BooksQuery = {
-  search?: string
-  page?: number
-  pageSize?: number
-  sortBy?: 'title' | 'author' | 'publicationYear'
-  sortDirection?: 'asc' | 'desc'
-}
+export type { BooksQuery }
 
 // Vue Router allows omitted params for relative navigation. Our targets must be self-contained.
 export type RouteTarget<R extends Route = Route> = {

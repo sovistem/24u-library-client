@@ -12,5 +12,8 @@ export const i18n = createI18n({
 export const primeVueLocale = {
   aria: {
     close: i18n.global.t('common.close'),
+    prevPageLabel: i18n.global.t('books.previousPage'),
+    nextPageLabel: i18n.global.t('books.nextPage'),
+    rowsPerPageLabel: i18n.global.t('books.rowsPerPage'),
   },
 }

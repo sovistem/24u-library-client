@@ -1,8 +1,8 @@
 # Library frontend
 
-Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. PrimeVue, Sass and Axios are installed for the upcoming UI and API work.
+Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. The catalog uses PrimeVue, Sass and Axios.
 
-**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search, full book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
+**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search by title, author or publication year. After 300 ms of inactivity, the catalog returns to page one and updates the URL without adding a history entry. Sorting and page size are preserved. Full book details, printing, administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
 
 ## Quick start
 
@@ -98,7 +98,7 @@ The client groups files by responsibility. The table shows where to add each fil
 
 Use PascalCase for Vue filenames and types, and `kebab-case.type.ts` for TypeScript files. Entry points (`main.ts`, `router/index.ts`), `externalconfig.ts` and `api/api.ts` keep their designated names. Use camelCase for methods and append `Async` to asynchronous methods. Use `@/` to import across directories under `src`.
 
-Dashboard and Books each use a Pinia setup store. The dashboard tracks the total book count, while the catalog tracks the number of matching results. The book detail drawer will share the catalog store. Keep draft data local to the form and pass only validated output to API services.
+Dashboard and Books each use a Pinia setup store. The dashboard tracks the total book count, while the catalog tracks the number of matching results. The book detail drawer shares the catalog store. Keep draft data local to the form and pass only validated output to API services.
 
 ## Typography and spacing
 

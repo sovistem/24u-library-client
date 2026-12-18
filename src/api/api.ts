@@ -24,7 +24,7 @@ export class Api {
   async getAsync<Output>(
     path: `/api/${string}`,
     schema: v.GenericSchema<unknown, Output>,
-    options: RequestOptions = {},
+    options: RequestOptions & { params?: Record<string, string | number> } = {},
   ): Promise<Output> {
     const response = await this.client.get<unknown>(path, options).catch((error: unknown) => {
       if (axios.isCancel(error)) throw new ApiError('cancelled')

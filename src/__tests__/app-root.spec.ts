@@ -1,9 +1,8 @@
 import { createPinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import App from '@/App.vue'
@@ -20,6 +19,10 @@ import { useBooksStore } from '@/stores/books.store'
 import { mockAxiosAdapter } from './axios-adapter.helper'
 
 const request = mockAxiosAdapter()
+const catalog = {
+  items: [],
+  pagination: { page: 1, pageSize: 10, totalItems: 3, totalPages: 1 },
+}
 const capabilities = {
   import: { maxFileSizeBytes: 1048576, maxItems: 250 },
   export: { enabled: false },
@@ -37,10 +40,11 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
 }
 
 beforeEach(() => {
-  request.mockImplementation(async ({ url }) => ({
-    status: 200,
-    data: url === '/api/capabilities' ? capabilities : { totalBooks: 12 },
-  }))
+  request.mockImplementation(async ({ url }) => {
+    if (url === '/api/capabilities') return { status: 200, data: capabilities }
+    if (url === '/api/books') return { status: 200, data: catalog }
+    return { status: 200, data: { totalBooks: 12 } }
+  })
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -136,15 +140,225 @@ describe('App', () => {
     wrapper.unmount()
   })
 
+  it('pages and sorts on the server while retaining search and detail links', async () => {
+    const id = '01936abc-7def-7000-8000-123456789abc'
+    const book = {
+      id,
+      title: 'R.U.R.',
+      author: { givenNames: 'Karel', familyName: 'Čapek' },
+      publicationYear: 1920,
+      rating: null,
+    }
+    request.mockImplementation(async ({ url, params }) => {
+      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      const { page, pageSize } = params
+      return {
+        status: 200,
+        data: {
+          items: [book],
+          pagination: { page, pageSize, totalItems: 45, totalPages: Math.ceil(45 / pageSize) },
+        },
+      }
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.books({ search: 'Čapek' }))
+    const wrapper = mountApp(router)
+    await vi.waitFor(() => expect(wrapper.get('tbody').text()).toContain('Karel Čapek'))
+    expect(wrapper.get('tbody').text()).toContain('1920')
+    await wrapper.get('button[aria-label="Další stránka"]').trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.get('tbody a').attributes('href')).toBe(
+        router.resolve(routeTo.bookDetail(id, { search: 'Čapek', page: 2 })).href,
+      ),
+    )
+    expect(request.mock.lastCall?.[0].params).toMatchObject({
+      search: 'Čapek',
+      page: 2,
+      pageSize: 10,
+    })
+    await wrapper.get('th:nth-child(2)').trigger('click')
+    await vi.waitFor(() =>
+      expect(request.mock.lastCall?.[0].params).toMatchObject({
+        page: 1,
+        sortBy: 'author',
+        sortDirection: 'asc',
+        search: 'Čapek',
+      }),
+    )
+    await wrapper.get('th:nth-child(2)').trigger('click')
+    await vi.waitFor(() =>
+      expect(request.mock.lastCall?.[0].params).toMatchObject({ sortDirection: 'desc' }),
+    )
+    await wrapper.get('button[aria-label="Další stránka"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.page).toBe('2'))
+    await wrapper.get('[role="combobox"][aria-label="Knih na stránku"]').trigger('click')
+    const option = document.querySelector('[role="option"][aria-label="20"]')
+    expect(option).not.toBeNull()
+    option?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await vi.waitFor(() =>
+      expect(request.mock.lastCall?.[0].params).toEqual({
+        page: 1,
+        pageSize: 20,
+        sortBy: 'author',
+        sortDirection: 'desc',
+        search: 'Čapek',
+      }),
+    )
+    expect(request.mock.calls.filter(([config]) => config.url === '/api/books')).toHaveLength(6)
+    wrapper.unmount()
+  })
+
+  it('repairs a direct detail URL without requesting the same page twice', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push({
+      ...routeTo.bookDetail('42'),
+      query: {
+        search: '  Čapek  ',
+        page: '02',
+        pageSize: '101',
+        sortBy: 'rating',
+        sortDirection: 'desc',
+      },
+      hash: '#detail',
+    })
+    const wrapper = mountApp(router)
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query).toEqual({
+        search: 'Čapek',
+        page: '2',
+        sortDirection: 'desc',
+      }),
+    )
+    expect(router.currentRoute.value.params).toEqual({ id: '42' })
+    expect(router.currentRoute.value.hash).toBe('#detail')
+    const calls = request.mock.calls.filter(([config]) => config.url === '/api/books')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.[0].params).toEqual({
+      search: 'Čapek',
+      page: 2,
+      pageSize: 10,
+      sortBy: 'title',
+      sortDirection: 'desc',
+    })
+    wrapper.unmount()
+  })
+
+  it('debounces search, resets paging and distinguishes no matches from an empty catalog', async () => {
+    const emptyPage = {
+      items: [],
+      pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 0 },
+    }
+    request
+      .mockResolvedValueOnce({ status: 200, data: capabilities })
+      .mockResolvedValue({ status: 200, data: emptyPage })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.books({ page: 3, pageSize: 20, sortBy: 'author' }))
+    const wrapper = mountApp(router)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('V katalogu zatím nejsou žádné knihy.'))
+    const search = wrapper.get('input[type="search"]')
+    const replace = vi.spyOn(router, 'replace')
+    vi.useFakeTimers()
+    try {
+      await search.setValue('Ča')
+      await vi.advanceTimersByTimeAsync(200)
+      await search.setValue('Čapek')
+      await vi.advanceTimersByTimeAsync(299)
+      expect(replace).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(replace).toHaveBeenCalledOnce()
+      expect(router.currentRoute.value.query).toEqual({
+        search: 'Čapek',
+        pageSize: '20',
+        sortBy: 'author',
+      })
+      expect(request.mock.lastCall?.[0].params).toMatchObject({ page: 1, search: 'Čapek' })
+      expect(wrapper.text()).toContain('Hledání neodpovídá žádná kniha.')
+      await search.setValue('')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(router.currentRoute.value.query.search).toBeUndefined()
+      expect(wrapper.text()).toContain('V katalogu zatím nejsou žádné knihy.')
+      await search.setValue('Duna')
+      await router.push(routeTo.books({ search: 'Solaris' }))
+      await vi.advanceTimersByTimeAsync(300)
+      expect(router.currentRoute.value.query.search).toBe('Solaris')
+      expect(wrapper.get('input').element.value).toBe('Solaris')
+    } finally {
+      vi.useRealTimers()
+      wrapper.unmount()
+    }
+  })
+
+  it('ignores a late response after a newer search succeeds', async () => {
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    let finishOldRequest: () => void
+    request.mockResolvedValueOnce({ status: 200, data: capabilities }).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOldRequest = () =>
+            resolve({
+              status: 200,
+              data: { ...catalog, pagination: { ...catalog.pagination, totalItems: 9 } },
+            })
+        }),
+    )
+    await router.push(routeTo.books())
+    const wrapper = mountApp(router, pinia)
+    const books = useBooksStore(pinia)
+    const firstRequest = request.mock.calls[1]?.[0].signal
+    await router.push(routeTo.books({ search: 'Duna' }))
+    await vi.waitFor(() => expect(books.catalog).toEqual(catalog))
+    expect(firstRequest?.aborted).toBe(true)
+    finishOldRequest!()
+    await flushPromises()
+    expect(books.catalog).toEqual(catalog)
+    expect(books.catalogFailed).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('cancels the old page, reports a failed request and retries the same page', async () => {
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    request
+      .mockResolvedValueOnce({ status: 200, data: capabilities })
+      .mockImplementationOnce(
+        ({ signal }) =>
+          new Promise((resolve) => {
+            signal?.addEventListener?.('abort', () => resolve({ status: 200, data: catalog }))
+          }),
+      )
+      .mockRejectedValueOnce(new AxiosError('Offline', 'ERR_NETWORK'))
+    await router.push(routeTo.books())
+    const wrapper = mountApp(router, pinia)
+    const books = useBooksStore(pinia)
+    expect(books.catalogLoading).toBe(true)
+    expect(wrapper.text()).toContain('Načítání…')
+    const signal = request.mock.calls[1]?.[0].signal
+    await router.push(routeTo.books({ page: 2 }))
+    await vi.waitFor(() => expect(books.catalogFailed).toBe(true))
+    expect(signal?.aborted).toBe(true)
+    expect(books.catalogLoading).toBe(false)
+    expect(books.catalog).toBeNull()
+    expect(wrapper.get('tbody [role="alert"]').text()).toBe('Katalog se nepodařilo načíst.')
+    await wrapper.get('tbody button').trigger('click')
+    expect(request.mock.lastCall?.[0].params).toMatchObject({ page: 2 })
+    await vi.waitFor(() => expect(books.catalog).toEqual(catalog))
+    expect(books.catalogFailed).toBe(false)
+    wrapper.unmount()
+  })
+
   it('keeps the catalog instance, results and query when opening and closing details', async () => {
     const pinia = createPinia()
     const router = createRouter({ history: createMemoryHistory(), routes })
     const query = { search: 'Čapek', page: 3, pageSize: 20 }
     await router.push(routeTo.books(query))
     const wrapper = mountApp(router, pinia)
-    const catalog = wrapper.getComponent({ name: 'BooksView' }).vm.$
+    const catalogView = wrapper.getComponent({ name: 'BooksView' }).vm.$
     const store = useBooksStore(pinia)
-    store.totalItems = 57
+    await vi.waitFor(() => expect(store.catalog).toEqual(catalog))
+    expect(wrapper.get('tbody a').text()).toBe('Zpět na první stránku')
+    expect(wrapper.find('button[aria-label="Další stránka"]').exists()).toBe(false)
+    const initialCatalog = store.catalog
     const original = router.currentRoute.value
 
     for (const target of [
@@ -158,9 +372,10 @@ describe('App', () => {
       expect(to.name).toBe(target.name)
       expect(to.query).toEqual(original.query)
       expect(scrollBehavior(to, from, null)).toBe(false)
-      expect(wrapper.getComponent({ name: 'BooksView' }).vm.$).toBe(catalog)
+      expect(wrapper.getComponent({ name: 'BooksView' }).vm.$).toBe(catalogView)
       expect(useBooksStore(pinia)).toBe(store)
-      expect(wrapper.text()).toContain('Počet výsledků: 57')
+      expect(store.catalog).toBe(initialCatalog)
+      expect(wrapper.text()).toContain('Počet výsledků: 3')
     }
     wrapper.unmount()
   })
@@ -230,11 +445,8 @@ describe('App', () => {
     )
 
     await router.push(routeTo.books())
-    expect(wrapper.get('main a').attributes('href')).toBe('/')
-    expect(wrapper.text()).not.toContain('Počet výsledků')
-    useBooksStore(pinia).totalItems = 3
-    await nextTick()
-    expect(wrapper.text()).toContain('Počet výsledků: 3')
+    expect(wrapper.get('main table').attributes('aria-label')).toBe('Knihy')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Počet výsledků: 3'))
 
     await router.push(routeTo.dashboard())
     await vi.waitFor(() => expect(wrapper.get('dd').text()).toBe('12'))
@@ -289,10 +501,13 @@ describe('missing pages and books', () => {
   })
 
   it('keeps the catalog behind a missing book and closes to the original query', async () => {
-    request.mockResolvedValueOnce({ status: 200, data: capabilities }).mockResolvedValue({
-      status: 404,
-      data: { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
-    })
+    request
+      .mockResolvedValueOnce({ status: 200, data: capabilities })
+      .mockResolvedValueOnce({ status: 200, data: catalog })
+      .mockResolvedValue({
+        status: 404,
+        data: { type: 'about:blank', title: 'Not Found', status: 404, code: 'NOT_FOUND' },
+      })
     const router = createRouter({ history: createMemoryHistory(), routes })
     const query = { search: 'Čapek', page: 2 }
     await router.push(routeTo.bookDetail(id, query))
@@ -327,15 +542,14 @@ describe('missing pages and books', () => {
   it('rejects invalid IDs locally and distinguishes a gateway 404 from a missing book', async () => {
     request
       .mockResolvedValueOnce({ status: 200, data: capabilities })
+      .mockResolvedValueOnce({ status: 200, data: catalog })
       .mockResolvedValueOnce({ status: 404, data: 'Page not found' })
       .mockResolvedValueOnce({ status: 200, data: { id, title: 'Duna' } })
     const router = createRouter({ history: createMemoryHistory(), routes })
     await router.push(routeTo.bookDetail('print'))
     const wrapper = mountApp(router)
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Kniha nebyla nalezena.'))
-    expect(request).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ url: '/api/capabilities' }),
-    )
+    expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ url: '/api/books/print' }))
     await router.replace(routeTo.bookDetail(id))
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Knihu se nepodařilo načíst.'))
     expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe(

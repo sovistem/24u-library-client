@@ -2,7 +2,7 @@
 
 Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. The catalog uses PrimeVue, Sass and Axios.
 
-**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search by title, author or publication year. After 300 ms of inactivity, the catalog returns to page one and updates the URL without adding a history entry. Sorting and page size are preserved. Select a book title to see its author, publication year, rating and annotation. Select **Vytisknout seznam** to print all matching books in the current sort order, across all pages. The button loads the complete list before opening the browser print dialog. Select **Přihlásit se** to open the login dialog without leaving the current page. After identity verification, the header shows the username. Logout and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
+**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search by title, author or publication year. After 300 ms of inactivity, the catalog returns to page one and updates the URL without adding a history entry. Sorting and page size are preserved. Select a book title to see its author, publication year, rating and annotation. Select **Vytisknout seznam** to print all matching books in the current sort order, across all pages. The button loads the complete list before opening the browser print dialog. Select **Přihlásit se** to open the login dialog without leaving the current page. After identity verification, the header shows an avatar with the user's initials; its menu holds the full name and **Odhlásit se**. Signed-in users can add, import, edit and delete books, as described in [Administration](#administration). See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
 
 ## Quick start
 
@@ -70,9 +70,13 @@ window.config = {
 }
 ```
 
+| Field | Required | Default in `public/config.js` | Meaning |
+|---|---|---|---|
+| `apiOrigin` | Yes | `http://localhost:8080` | Origin of the API; services append `/api/...` |
+
 Set `apiOrigin` to an HTTP or HTTPS origin such as `https://api.test.com`. Include only the scheme, host and optional port. Omit the trailing slash, path, credentials, query and fragment. Each API service will supply its complete path, for example `/api/books`.
 
-For local development, edit `public/config.js`. For a built client, replace `config.js` in the deployed web root and reload the page. A new build copies the source file again. For the combined Nginx deployment, set the origin to the public site origin, for example `http://localhost:8080`. Keep this script writable only by trusted administrators and never include secrets.
+For local development, edit `public/config.js`. For a built client, replace `config.js` in the deployed web root and reload the page. In Docker, mount a file over `/usr/share/nginx/html/config.js` (for example a Compose volume `./config.js:/usr/share/nginx/html/config.js:ro`), recreate the container and press F5; Nginx serves this file with `Cache-Control: no-store`, so no rebuild is needed. A new build copies the source file again. For the combined Nginx deployment, set the origin to the public site origin, for example `http://localhost:8080`. Keep this script writable only by trusted administrators and never include secrets.
 
 If the file is missing or the value is invalid, the app displays a Czech configuration error before mounting. Check that `/config.js` serves JavaScript and that the origin matches the format above. Valibot checks the format only. If the API is unreachable, the drawer offers a retry.
 
@@ -85,13 +89,15 @@ The client groups files by responsibility. The table shows where to add each fil
 | `src/router/` | Router setup, route names and paths | `index.ts`, `route.enum.ts`, `route.registry.ts` |
 | `src/views/` | Route-level pages | `BooksView.vue` |
 | `src/layouts/` | Shared page layout | `AppLayout.vue` |
-| `src/components/` | UI elements and forms | `BookDetailDrawer.vue` |
+| `src/components/` | UI elements and forms | `BookDetailDrawer.vue`, `BookForm.vue` |
+| `src/components/icons/` | Inline SVG icons as components | `PencilIcon.vue` |
+| `src/composables/` | Logic reused by several components | `confirmation.composable.ts` |
 | `src/stores/` | Pinia setup stores for view data, authentication and layout | `books.store.ts` |
 | `src/api/` | Shared HTTP client | `api.ts` |
 | `src/api/services/` | One method per endpoint | `books.service.ts` |
 | `src/model/dto` | Valibot schemas and inferred API types | `book-write.request.ts` |
 | `src/model/localData` | Editable form state and validation | `login-form.data.ts` |
-| `src/helpers/` | Shared utilities | `local-storage.helper.ts` |
+| `src/helpers/` | Shared utilities | `access-token.helper.ts` |
 | `src/i18n/` | Czech UI messages | `cs.json` |
 | `src/assets/styles` | SCSS variables and mixins | `_colors.scss` |
 | `src/__tests__/` | Unit and component tests | `app-root.spec.ts` |
@@ -123,6 +129,15 @@ Define widths once in [the SCSS breakpoint map](src/assets/styles/abstracts/_bre
 ```
 
 `breakpoint-up(md)` starts at 768px. For a rule that applies strictly below that width, use `breakpoint-down(md)`. The global stylesheet generates `--breakpoint-xs` through `--breakpoint-xxl` on `:root` for JavaScript consumers. Use the mixins in media queries.
+
+## Administration
+
+Sign in with the administrator account created by the server (see the server README for `INITIAL_ADMIN_USERNAME` and `INITIAL_ADMIN_PASSWORD`). The catalog then shows **Přidat knihu** and **Importovat**, and the book detail shows edit and delete icons.
+
+- **Add or edit** – title, author's surname and publication year are required. Rating is optional, from 0.5 to 5 in half points. Errors appear next to each field; a duplicate title, author and year is reported at the title. Closing a form with unsaved changes asks for confirmation; logout discards the form without asking.
+- **Import** – select a `books.json` file with `schemaVersion: 1` and a `books` array. A working sample is in the server repository at [`examples/books.json`](https://github.com/sovistem/24u-library-server/blob/master/examples/books.json), with its schema in `examples/books.schema.json`. The dialog shows the size and item limits from `GET /api/capabilities` and, after the upload, the imported, duplicate and invalid counts with reasons per item (numbered from 1). Repeating an import is safe: already stored books count as duplicates.
+- **Delete** – asks for confirmation and closes the detail. If the current page becomes empty, the catalog moves to the last page with books.
+- **Session** – a valid session survives F5 and new tabs. Logging out in one tab signs out the others. When the access token expires, the client refreshes it once through the HttpOnly cookie; failed writes are never repeated automatically after a timeout.
 
 ## Checks and production build
 
@@ -156,7 +171,19 @@ The terminal startup and HTTP checks were verified locally. On 17 December 2026 
 3. Press Escape and reload. The catalog URL should retain all five query parameters.
 4. Open `/books/invalid/extra` and reload. The full-page error should link back to the catalog.
 
-Vite preview serves the local build. The WebStorm GUI, browser-to-API integration and combined Docker deployment remain unverified.
+On 18 December 2026, a clean install from the lockfile in an empty directory passed Oxlint, ESLint, the type check, all 199 tests, the build and the production audit (zero findings). The full audit still reports five moderate findings in development tooling under `@vue/test-utils`; no forced fix was applied. The Nginx image was checked against the local API in a container and in headless Chrome without CSP violations.
+
+### Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `master` and on pull requests: `npm ci`, Oxlint, ESLint, type check, Vitest, build, production audit and a Docker image build.
+
+### Known limitations
+
+- Logged-in admin flows (add, import, edit, delete, two tabs, session expiry during editing) are covered by tests with a mocked API; a manual pass against the live API is still listed in the implementation plan.
+- The combined three-container Compose setup (D-42) is defined in the server repository and still in progress there.
+- By demo decision D-39 the access token is kept in localStorage; XSS could read it. Reassess before production use.
+- A later edit overwrites earlier changes by another administrator; the API has no version check.
+- Export is outside the current scope.
 
 ## Docker image
 

@@ -170,6 +170,53 @@ describe('App', () => {
     }
   })
 
+  it('renders markup from book data as plain text in the catalog and detail', async () => {
+    const payload = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'
+    const book = {
+      id: '01936abc-7def-7000-8000-123456789abc',
+      title: payload,
+      author: { givenNames: '<b>Karel</b>', familyName: payload },
+      publicationYear: 1924,
+      rating: null,
+    }
+    request.mockImplementation(async ({ url }) => {
+      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === '/api/books') {
+        return {
+          status: 200,
+          data: { ...catalog, items: [book], pagination: { ...catalog.pagination, totalItems: 1 } },
+        }
+      }
+      if (url === `/api/books/${book.id}`) {
+        return {
+          status: 200,
+          data: {
+            ...book,
+            annotation: payload + '\n<a href="javascript:alert(1)">odkaz</a>',
+            createdAt: '2026-01-02T12:34:56.123456Z',
+            updatedAt: '2026-01-02T12:34:56.123456Z',
+          },
+        }
+      }
+      return { status: 200, data: { totalBooks: 1 } }
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.bookDetail(book.id))
+    const wrapper = mountApp(router)
+    try {
+      await vi.waitFor(() => expect(document.querySelector('.annotation')).not.toBeNull())
+      expect(document.querySelector('main tbody a')?.textContent?.trim()).toBe(payload)
+      expect(document.querySelector('.book-detail h2')?.textContent).toBe(payload)
+      expect(document.querySelector('.annotation')?.textContent).toContain('javascript:alert(1)')
+      expect(
+        document.querySelector('img[src="x"], .book-detail b, .annotation a, main script'),
+      ).toBeNull()
+      expect((window as { __xss?: number }).__xss).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('measures the layout immediately, follows CSS thresholds and disconnects on unmount', async () => {
     const pinia = createPinia()
     const router = createRouter({ history: createMemoryHistory(), routes })

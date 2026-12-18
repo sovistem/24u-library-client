@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Vlna 8 implementována, zbývají ruční ověření 8.13, 8.19 a 8.20 s živým API. Vlna 9 hotova kromě ověření celé sestavy Compose. Následuje vlna 10. Lokální seznam knih na 8080 již odpovídá HTTP 200.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Vlna 8 implementována, zbývají ruční ověření 8.13, 8.19 a 8.20 s živým API. Vlny 9 a 10 zpracovány. Zbývají ruční průchody s živým API, ověření IDE, Compose v backendu a běh CI po pushi. Lokální seznam knih na 8080 již odpovídá HTTP 200.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -557,16 +557,47 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 
 ## Vlna 10 – Integrace, dokumentace a vydání · P0
 
-- [ ] 10.1 Porovnat aplikaci s PDF, ověřit dostupnost vzorku books.json, veřejnost repozitářů a historii commitů. Zapsat mezery.
-- [ ] 10.2 Projít veřejný katalog, detail, tisk a výpadek API.
+- [x] 10.1 Porovnat aplikaci s PDF, ověřit dostupnost vzorku books.json, veřejnost repozitářů a historii commitů. Zapsat mezery.
+  - Bez změny kódu. Webová část zadání je pokryta: výpis s názvem, autorem a rokem, detail s anotací a hodnocením, tisk, přihlášení, formulář s validací a import books.json. Vzorek je v `24u-library-server/examples/books.json`, odkaz v README. Oba repozitáře jsou veřejné (GitHub 200 bez přihlášení), klient má 10 a server 8 commitů.
+  - Mezery: Compose se třemi kontejnery (D-42) zatím v backendu nehotové. Frontend běží v Nginx, API v Apache/PHP podle D-42; Apache/PHP požadavek zadání tak plní backend. FileMaker část je mimo tento repozitář.
+- [~] 10.2 Projít veřejný katalog, detail, tisk a výpadek API.
+  - Automaticky a v headless Chrome přes Nginx: katalog s daty z API, přímý odkaz na chybějící knihu, tisk a výpadek API pokrývají testy vln 4–6. Ruční průchod v prohlížeči zbývá.
 - [ ] 10.3 Projít login, administraci, import, logout a souběhy.
+  - Pokryto testy s mockovaným API (vlny 7 a 8). Ruční průchod s živým přihlášením zbývá, vyžaduje údaje vlastníka.
 - [ ] 10.4 Ověřit mobil, klávesnici, focus a čitelnost.
-- [ ] 10.5 Otestovat XSS v názvu, autorovi a anotaci včetně importu a tisku, prověřit CSP, logy a úložiště.
-- [ ] 10.6 Dokončit type-check, lint, testy, build, audit a kontrolu diffu.
-- [ ] 10.7 Dokončit anglické README včetně struktury, polí config.js, jejich výchozích hodnot, postupu změny v Dockeru, příkazů, omezení a troubleshooting.
+  - Otevřené – ruční kontrola mobilu, klávesnice, fokusu a čitelnosti. Fokus po zavření dialogů a chybách formulářů pokrývají testy.
+- [x] 10.5 Otestovat XSS v názvu, autorovi a anotaci včetně importu a tisku, prověřit CSP, logy a úložiště.
+  - `src/__tests__/app-root.spec.ts` – HTML a skript v názvu, autorovi a anotaci se v katalogu i detailu vykreslí jako text bez vytvoření elementů a bez spuštění. Tisk ověřuje test z vlny 6, chyby importu se vykreslují interpolací. Statická kontrola bez v-html, innerHTML, console.* a sessionStorage. CSP v Nginx bez porušení v headless Chrome (9.10). V localStorage pouze access a expirace (D-39).
+- [x] 10.6 Dokončit type-check, lint, testy, build, audit a kontrolu diffu.
+  - Čistá instalace přes npm ci v prázdném adresáři: Oxlint, ESLint, vue-tsc, Vitest 199/199, build a audit produkčních závislostí bez nálezu. Plný audit hlásí 5 středních nálezů ve vývojovém stromu @vue/test-utils, bez force fix.
+- [x] 10.7 Dokončit anglické README včetně struktury, polí config.js, jejich výchozích hodnot, postupu změny v Dockeru, příkazů, omezení a troubleshooting.
+  - `README.md` – aktualizovaný úvod, tabulka polí config.js s výchozí hodnotou, výměna config.js v Dockeru, sekce Administration se vzorkem books.json, sekce Docker image, CI a známá omezení, opravená tabulka struktury.
 - [ ] 10.8 Ověřit lokální start přes Vite s backendem v Dockeru.
+  - Otevřené – API z IDE na 8080 odpovídá, kompletní průchod Vite s backendem v Dockeru (`sh setup.sh`) neproveden.
 - [ ] 10.9 Ověřit postup ve WebStormu a PhpStormu včetně portů a pořadí startu.
+  - Otevřené – ruční ověření ve WebStormu a PhpStormu.
 - [ ] 10.10 Ověřit plný Docker setup z čistých klonů obou repozitářů.
-- [ ] 10.11 Sladit obě README, odkazy, revize, společná rozhodnutí a skutečný stav.
-- [ ] 10.12 Finální review, známá omezení a podklady k předání.
-- [ ] 10.13 Zapojit CI z lockfile pro lint, typovou kontrolu, Vitest, build a audit. Ověřit výsledek běhu.
+  - Blokováno – čeká na Compose službu frontend v backendu (kroky 7.2–7.5). Image klienta z čistého stavu sestaven v 9.9.
+- [~] 10.11 Sladit obě README, odkazy, revize, společná rozhodnutí a skutečný stav.
+  - Klientské README sladěno s D-42 a skutečným stavem. Úpravy backendového README a společných docs nebyly pověřeny.
+- [~] 10.12 Finální review, známá omezení a podklady k předání.
+  - Známá omezení uvedena v README. Finální review po dokončení ručních kroků a Compose.
+- [~] 10.13 Zapojit CI z lockfile pro lint, typovou kontrolu, Vitest, build a audit. Ověřit výsledek běhu.
+  - `.github/workflows/ci.yml` – npm ci, Oxlint, ESLint bez --fix, type check, Vitest, build, audit produkčních závislostí a docker build. Všechny kroky kromě docker build prošly lokálně z čisté instalace. Běh na GitHubu vyžaduje push.
+  - 18. 12. 2026 – Vitest 199/199, vue-tsc, build, ESLint a Oxlint prošly.
+
+### Souhrn vlny 10 – dokončeno 5/13
+
+- 10.1 Shoda se zadáním, vzorek, veřejné repozitáře a commity ověřeny, mezery zapsány.
+- 10.2 Částečně – automaticky a headless Chrome, ruční průchod zbývá.
+- 10.3 Nedokončeno – ruční admin průchod s živým API.
+- 10.4 Nedokončeno – ruční kontrola mobilu a přístupnosti.
+- 10.5 XSS testy, CSP a úložiště ověřeny.
+- 10.6 Kontroly a audit z čisté instalace.
+- 10.7 README dokončeno.
+- 10.8 Nedokončeno – Vite s backendem v Dockeru.
+- 10.9 Nedokončeno – postup v IDE.
+- 10.10 Blokováno – Compose v backendu.
+- 10.11 Částečně – klientské README hotovo, backend bez pověření.
+- 10.12 Částečně – omezení zapsána, finální review zbývá.
+- 10.13 Částečně – CI připraveno a lokálně ověřeno, běh na GitHubu po pushi.

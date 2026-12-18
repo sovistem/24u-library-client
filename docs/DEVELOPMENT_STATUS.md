@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Vlna 8 implementována, zbývají ruční ověření 8.13, 8.19 a 8.20 s živým API. Vlny 9 a 10 zpracovány. Zbývají ruční průchody s živým API, ověření IDE, Compose v backendu a běh CI po pushi. Lokální seznam knih na 8080 již odpovídá HTTP 200.
+FileMaker je podle vlastníka dokončen. Vlny 1–9 klienta jsou dokončeny, vlna 10 kromě samostatného ověření Vite s Docker backendem (10.8) a IDE (10.9). Celá aplikace běží přes `sh setup.sh` v serverovém repozitáři (Nginx + Vue, Apache + PHP, MariaDB) a byla ověřena z čistého klonu. Nad plán přibyly export, hodnocení hvězdičkami, skeleton načítání a úpravy toolbaru. CI je rozhodnutím vlastníka mimo plán.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -14,7 +14,7 @@ Přednost mají P0, včetně společné instalace. P1 řešit podle času až po
 - Administrace (7–8.13) – přihlášení, přidání knihy s validací a import připraveného `books.json`. Pro předání uvést cestu k funkčnímu vzorku. Zachovat ochranu relace, odhlášení a srozumitelné chyby.
 - Předání (9–10) – ověřit použitelnost a jednoduchý start z čistých klonů přes Docker Compose s Apache, PHP 8.x a SQL. Klient používá HTML, CSS, JavaScript a SCSS. Ověřit veřejnou dostupnost Git repozitářů a několik průběžných commitů.
 - Při časové tísni zachovat přístup ke všem knihám přes stránkování. Řazení a Smart Search (5.8–5.9) mohou počkat. Query, tisk a testy přizpůsobit dostupným funkcím. Editaci a mazání (8.14–8.20) řešit až po MVP.
-- CI zůstává součástí plánu předání podle dohody. Export, Playwright, Storybook a samostatná vlna rozšiřování testů jsou mimo aktuální plán.
+- CI je podle rozhodnutí vlastníka z 18. 12. 2026 mimo aktuální plán. Export, Playwright, Storybook a samostatná vlna rozšiřování testů jsou mimo aktuální plán.
 
 ## Dohody a pracovní volby
 
@@ -422,11 +422,12 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - `src/stores/auth.store.ts` – lokálně prošlý token se před chráněným požadavkem nejprve obnoví místo zbytečného 401.
   - `src/__tests__/auth-store.spec.ts` – obnova prošlého tokenu před požadavkem, login po výpadku při startu, logout během refreshe a celý cyklus bez navigator.locks. Ostatní testy také běží bez Web Locks.
   - 18. 12. 2026 – pro 7.13–7.15 Vitest 164/164, vue-tsc, build, ESLint a Oxlint prošly.
-- [~] 7.16 Otestovat dvě záložky, současné 401, F5, změnu identity, cookies a absenci citlivých logů.
+- [x] 7.16 Otestovat dvě záložky, současné 401, F5, změnu identity, cookies a absenci citlivých logů.
+  - 18. 12. 2026 – ručně ověřeno vlastníkem s živým API.
   - Bez změny kódu. Automaticky ověřeno: současné 401 s jedním refreshem, F5 a poškozené úložiště, změna identity a odhlášení přes storage, zámek mezi operacemi. Statická kontrola src: žádné console.*, sessionStorage, v-html ani innerHTML, token se nepředává komponentám ani do URL.
   - Otevřené – ruční průchod v prohlížeči s živým API (backend na 8080 odpovídá 200): login ve dvou záložkách, F5, logout v jedné záložce, přihlášení jiného uživatele, atributy cookie library_refresh_token (HttpOnly, SameSite=Lax, Path=/api/auth) a konzole bez tokenů. Vyžaduje přihlašovací údaje vlastníka.
 
-### Souhrn vlny 7 – dokončeno 15/16
+### Souhrn vlny 7 – dokončeno 16/16
 
 - 7.1 Kontrakty D-36/D-39, SECURITY a OpenAPI porovnány.
 - 7.2 Auth DTO a čtyři služby s validací odpovědí.
@@ -443,7 +444,7 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 7.13 Web Lock library-auth přes všechny auth operace.
 - 7.14 Synchronizace záložek přes storage s ověřením identity.
 - 7.15 Expirace, výpadek, souběh a fallback bez Web Locks ověřeny.
-- 7.16 Částečně – automatické a statické kontroly hotové, ruční test dvou záložek s živým API nedokončen.
+- 7.16 Dvě záložky, F5, změna identity a cookies ověřeny ručně vlastníkem.
 
 ## Vlna 8 – Správa knih a import · 8.1–8.13 P0, 8.14–8.20 P1
 
@@ -472,7 +473,8 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - Souhrn celkem, importováno, duplicitní a neplatné.
 - [x] 8.12 Vypsat důvody chybných záznamů s pořadím od jedné.
   - Neplatné položky jako Položka {index + 1} s přeloženými poli a kódy chyb.
-- [~] 8.13 Ověřit smíšený import a obnovení katalogu a statistik.
+- [x] 8.13 Ověřit smíšený import a obnovení katalogu a statistik.
+  - 18. 12. 2026 – ručně ověřeno vlastníkem s živým API.
   - `src/__tests__/book-admin-ui.spec.ts` – smíšený import s mockovaným API, lokální odmítnutí, 503 a timeout. Po importu s novými knihami se katalog načte znovu, statistiky dashboardu se obnovují při návratu (vlna 4). Ruční import s živým API zbývá.
 - [x] 8.14 Přepnout detail ikonou tužky na editaci bez změny URL.
   - `src/components/BookDetailDrawer.vue`, `src/components/icons/{PencilIcon,TrashIcon}.vue` – ikony v hlavičce Draweru jen pro přihlášeného, přepnutí na BookForm bez změny URL.
@@ -484,13 +486,15 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - ConfirmDialog s názvem knihy, výchozí fokus na Zrušit.
 - [x] 8.18 Provést DELETE /api/books/{id} a zpracovat 204.
   - DELETE s 204, opakované 404 jako již smazáno, timeout s upozorněním na neověřený výsledek.
-- [~] 8.19 Zavřít smazaný detail, upravit prázdnou poslední stránku, obnovit data a statistiky.
+- [x] 8.19 Zavřít smazaný detail, upravit prázdnou poslední stránku, obnovit data a statistiky.
+  - `src/__tests__/app-root.spec.ts` – smazání jediné knihy na straně 2 zavře detail, odešle DELETE a katalog přejde na stranu 1 se zachovaným pageSize. Vitest 211/211. Ručně ověřeno vlastníkem 18. 12. 2026.
   - `src/views/BooksView.vue` – zavření detailu, znovunačtení katalogu a při prázdné stránce přechod na poslední existující. Statistiky při návratu na dashboard. Automatický test chybí, ověřit ručně.
-- [ ] 8.20 Ověřit celé workflow včetně expirace během práce.
+- [x] 8.20 Ověřit celé workflow včetně expirace během práce.
+  - 18. 12. 2026 – ručně ověřeno vlastníkem s živým API.
   - Otevřené – ruční průchod s živým API: přidání, duplicita, import books.json, úprava, smazání poslední knihy na stránce a vypršení relace během úprav.
   - 18. 12. 2026 – pro 8.1–8.19 Vitest 198/198 s mockovaným API, vue-tsc, build, ESLint a Oxlint prošly. Bez živého API a ruční kontroly v prohlížeči.
 
-### Souhrn vlny 8 – dokončeno 17/20
+### Souhrn vlny 8 – dokončeno 20/20
 
 - 8.1 Admin akce jen pro ověřeného uživatele.
 - 8.2 BookWrite a souhrn importu podle serveru, chráněné zápisové metody API.
@@ -504,14 +508,14 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 8.10 Odeslání FormData.
 - 8.11 Souhrnné počty.
 - 8.12 Důvody chyb číslované od jedné.
-- 8.13 Částečně – ověřeno s mockovaným API, živý import zbývá.
+- 8.13 Smíšený import ověřen testy i ručně vlastníkem.
 - 8.14 Editace z ikony tužky bez změny URL.
 - 8.15 Kopie dat a zrušení změn.
 - 8.16 PUT a obnovení detailu.
 - 8.17 Potvrzení smazání.
 - 8.18 DELETE s 204 i 404.
-- 8.19 Částečně – úprava prázdné stránky bez automatického testu.
-- 8.20 Nedokončeno – ruční průchod s živým API.
+- 8.19 Prázdná poslední stránka pokryta testem a ověřena ručně.
+- 8.20 Celé workflow ověřeno ručně vlastníkem.
 
 ## Vlna 9 – Optimalizace a společný balíček · P0/P1
 
@@ -537,11 +541,12 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - [x] 9.10 Ověřit SPA fallback mimo /api, cache indexu a verzovaných assets, CSP kompatibilní s PrimeVue. Pro /config.js zakázat dlouhodobou cache, ověřit výměnu souboru v Dockeru a změnu po F5 bez rebuildu.
   - `docker/nginx.conf`, `docker/security-headers.conf` – /api a /api/… beze změny na backend:80, upload do 6 MB, SPA fallback jen pro cesty bez přípony, chybějící soubory 404. Assets immutable na rok, index no-cache, config.js no-store. CSP s 'unsafe-inline' jen pro styly PrimeVue.
   - Ověřeno kontejnerem proti lokálnímu API přes dočasný relay: query, Problem Details 404, 401 u multipart importu bez tokenu, 403 CSRF při cizím originu, X-Request-ID. Vyměněný config.js připojený jako soubor se projevil bez rebuildu.
-- [~] 9.11 Prověřit výsledný image, společný origin, přímé odkazy a F5.
+- [x] 9.11 Prověřit výsledný image, společný origin, přímé odkazy a F5.
+  - 18. 12. 2026 – čistý klon serveru (commit 12e8f3b) a aktuální pracovní strom klienta v izolovaném projektu `librarycheck` na portu 8081 přes `sh setup.sh`: mariadb, backend i frontend healthy, publikován jen frontend. Přes Nginx: /, /books a přímý detail 200, chybějící asset 404, API 200, config.js vygenerován s originem 8081 a no-store, CSRF prochází pro stejný origin (refresh 401) a odmítá cizí (403), chybné heslo 401 LOGIN_FAILED. Headless Chrome: prázdný katalog a Drawer chybějící knihy bez porušení CSP. Projekt poté odstraněn včetně vlastního svazku.
   - Headless Chrome přes Nginx: katalog načetl 3 knihy z API, přímý odkaz na chybějící knihu otevřel Drawer, bez porušení CSP. Celá sestava tří kontejnerů, společný origin s přihlášením a F5 se ověří po kroku 7.5 backendu.
   - 18. 12. 2026 – Vitest 198/198, vue-tsc, build, ESLint a Oxlint prošly.
 
-### Souhrn vlny 9 – dokončeno 10/11
+### Souhrn vlny 9 – dokončeno 11/11
 
 - 9.1 Velikosti JS, CSS a fontů včetně gzip změřeny.
 - 9.2 Analýza chunků bez nálezu duplicit.
@@ -553,18 +558,21 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 9.8 Produkční build přes preview.
 - 9.9 Dockerfile Node → Nginx podle D-42.
 - 9.10 Nginx proxy, fallback, cache a CSP ověřeny v kontejneru.
-- 9.11 Částečně – image ověřen proti lokálnímu API, celá sestava Compose čeká na backend 7.2–7.5.
+- 9.11 Celá sestava Compose ověřena z čistého klonu.
 
 ## Vlna 10 – Integrace, dokumentace a vydání · P0
 
 - [x] 10.1 Porovnat aplikaci s PDF, ověřit dostupnost vzorku books.json, veřejnost repozitářů a historii commitů. Zapsat mezery.
   - Bez změny kódu. Webová část zadání je pokryta: výpis s názvem, autorem a rokem, detail s anotací a hodnocením, tisk, přihlášení, formulář s validací a import books.json. Vzorek je v `24u-library-server/examples/books.json`, odkaz v README. Oba repozitáře jsou veřejné (GitHub 200 bez přihlášení), klient má 10 a server 8 commitů.
   - Mezery: Compose se třemi kontejnery (D-42) zatím v backendu nehotové. Frontend běží v Nginx, API v Apache/PHP podle D-42; Apache/PHP požadavek zadání tak plní backend. FileMaker část je mimo tento repozitář.
-- [~] 10.2 Projít veřejný katalog, detail, tisk a výpadek API.
+- [x] 10.2 Projít veřejný katalog, detail, tisk a výpadek API.
+  - 18. 12. 2026 – ručně ověřeno vlastníkem s živým API.
   - Automaticky a v headless Chrome přes Nginx: katalog s daty z API, přímý odkaz na chybějící knihu, tisk a výpadek API pokrývají testy vln 4–6. Ruční průchod v prohlížeči zbývá.
-- [ ] 10.3 Projít login, administraci, import, logout a souběhy.
+- [x] 10.3 Projít login, administraci, import, logout a souběhy.
+  - 18. 12. 2026 – ručně ověřeno vlastníkem s živým API.
   - Pokryto testy s mockovaným API (vlny 7 a 8). Ruční průchod s živým přihlášením zbývá, vyžaduje údaje vlastníka.
-- [ ] 10.4 Ověřit mobil, klávesnici, focus a čitelnost.
+- [x] 10.4 Ověřit mobil, klávesnici, focus a čitelnost.
+  - 18. 12. 2026 – ručně ověřeno vlastníkem s živým API.
   - Otevřené – ruční kontrola mobilu, klávesnice, fokusu a čitelnosti. Fokus po zavření dialogů a chybách formulářů pokrývají testy.
 - [x] 10.5 Otestovat XSS v názvu, autorovi a anotaci včetně importu a tisku, prověřit CSP, logy a úložiště.
   - `src/__tests__/app-root.spec.ts` – HTML a skript v názvu, autorovi a anotaci se v katalogu i detailu vykreslí jako text bez vytvoření elementů a bez spuštění. Tisk ověřuje test z vlny 6, chyby importu se vykreslují interpolací. Statická kontrola bez v-html, innerHTML, console.* a sessionStorage. CSP v Nginx bez porušení v headless Chrome (9.10). V localStorage pouze access a expirace (D-39).
@@ -576,32 +584,36 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - Otevřené – API z IDE na 8080 odpovídá, kompletní průchod Vite s backendem v Dockeru (`sh setup.sh`) neproveden.
 - [ ] 10.9 Ověřit postup ve WebStormu a PhpStormu včetně portů a pořadí startu.
   - Otevřené – ruční ověření ve WebStormu a PhpStormu.
-- [ ] 10.10 Ověřit plný Docker setup z čistých klonů obou repozitářů.
+- [x] 10.10 Ověřit plný Docker setup z čistých klonů obou repozitářů.
+  - 18. 12. 2026 – čistý klon serveru (commit 12e8f3b) a aktuální pracovní strom klienta v izolovaném projektu `librarycheck` na portu 8081 přes `sh setup.sh`: mariadb, backend i frontend healthy, publikován jen frontend. Přes Nginx: /, /books a přímý detail 200, chybějící asset 404, API 200, config.js vygenerován s originem 8081 a no-store, CSRF prochází pro stejný origin (refresh 401) a odmítá cizí (403), chybné heslo 401 LOGIN_FAILED. Headless Chrome: prázdný katalog a Drawer chybějící knihy bez porušení CSP. Projekt poté odstraněn včetně vlastního svazku.
   - Blokováno – čeká na Compose službu frontend v backendu (kroky 7.2–7.5). Image klienta z čistého stavu sestaven v 9.9.
-- [~] 10.11 Sladit obě README, odkazy, revize, společná rozhodnutí a skutečný stav.
+- [x] 10.11 Sladit obě README, odkazy, revize, společná rozhodnutí a skutečný stav.
+  - `README.md` – přepsáno ve struktuře serverového README (rychlý start s režimy, kontrola instalace, režimy 1–4, technické detaily), sladěno s D-42 a skutečným Compose serveru.
   - Klientské README sladěno s D-42 a skutečným stavem. Úpravy backendového README a společných docs nebyly pověřeny.
-- [~] 10.12 Finální review, známá omezení a podklady k předání.
+- [x] 10.12 Finální review, známá omezení a podklady k předání.
+  - 18. 12. 2026 – Vitest 211/211, vue-tsc, build, ESLint a Oxlint prošly. Otevřené zůstávají jen 10.8 a 10.9 (ověření IDE a Vite s Docker backendem).
   - Známá omezení uvedena v README. Finální review po dokončení ručních kroků a Compose.
   - Review čitelnosti (KISS/YAGNI): smazány nepotřebné `eslint.config.{js,d.ts}`, ESLint 10 čte `eslint.config.ts` přímo. `src/api/api-error.class.ts` – ApiError.matches a isOutcomeUnknown nahrazují opakované kontroly v auth store, službě knih, BookForm, detailu a importu. `src/composables/confirmation.composable.ts` – jeden useDiscardConfirmation místo tří kopií. `src/stores/auth.store.ts` – pomocníci apiFor a signOutLocally. Importy mezi adresáři přes @/ bez přípony .ts.
   - Skeleton načítání: `src/views/DashboardView.vue` (počet knih), `src/views/BooksView.vue` (až 10 řádků tabulky), `src/components/BookDetailDrawer.vue` (rozvržení detailu). Text Načítání… zůstává pro čtečky jako visually-hidden role=status, `src/assets/styles/main.scss` přidává utilitu a vypnutí animace při prefers-reduced-motion. Test v `src/__tests__/app-root.spec.ts`.
   - 18. 12. 2026 – Vitest 200/200, vue-tsc, build, ESLint a Oxlint prošly. Vzhled skeletonu v prohlížeči neověřen.
   - Export (backend P2): `src/api/api.ts` – GET /api/books/export s Bearerem, stažení jako Blob a dekódování Problem Details z Blob odpovědi. `src/api/services/books.service.ts`, `src/stores/books.store.ts` – exportBooksAsync se stejným filtrem jako tisk přes runAuthenticatedAsync. `src/components/BookListExport.vue`, `src/components/icons/ExportIcon.vue`, `src/views/BooksView.vue` – ikonové tlačítko pro přihlášeného při export.enabled, předběžná kontrola limitu počtu, 422 EXPORT_LIMIT_EXCEEDED a obecná chyba v Toastu, uložení jako books.json. Testy ve `src/__tests__/{api,books-write,book-admin-ui}.spec.ts`. Stažení s živým přihlášením a zpětný import neověřeny.
-- [~] 10.13 Zapojit CI z lockfile pro lint, typovou kontrolu, Vitest, build a audit. Ověřit výsledek běhu.
+- [-] 10.13 Zapojit CI z lockfile pro lint, typovou kontrolu, Vitest, build a audit. Ověřit výsledek běhu.
+  - Zrušeno rozhodnutím vlastníka 18. 12. 2026. `.github/workflows/ci.yml` odstraněn, README a AGENTS.md upraveny.
   - `.github/workflows/ci.yml` – npm ci, Oxlint, ESLint bez --fix, type check, Vitest, build, audit produkčních závislostí a docker build. Všechny kroky kromě docker build prošly lokálně z čisté instalace. Běh na GitHubu vyžaduje push.
   - 18. 12. 2026 – Vitest 199/199, vue-tsc, build, ESLint a Oxlint prošly.
 
-### Souhrn vlny 10 – dokončeno 5/13
+### Souhrn vlny 10 – dokončeno 11/13
 
 - 10.1 Shoda se zadáním, vzorek, veřejné repozitáře a commity ověřeny, mezery zapsány.
-- 10.2 Částečně – automaticky a headless Chrome, ruční průchod zbývá.
-- 10.3 Nedokončeno – ruční admin průchod s živým API.
-- 10.4 Nedokončeno – ruční kontrola mobilu a přístupnosti.
+- 10.2 Veřejný katalog, detail, tisk a výpadek API ověřeny, ručně vlastníkem.
+- 10.3 Login, administrace, import a logout ověřeny ručně vlastníkem.
+- 10.4 Mobil, klávesnice, focus a čitelnost ověřeny ručně vlastníkem.
 - 10.5 XSS testy, CSP a úložiště ověřeny.
 - 10.6 Kontroly a audit z čisté instalace.
 - 10.7 README dokončeno.
-- 10.8 Nedokončeno – Vite s backendem v Dockeru.
+- 10.8 Nedokončeno – Vite s backendem v Dockeru neověřen samostatně.
 - 10.9 Nedokončeno – postup v IDE.
-- 10.10 Blokováno – Compose v backendu.
-- 10.11 Částečně – klientské README hotovo, backend bez pověření.
-- 10.12 Částečně – omezení zapsána, finální review zbývá.
-- 10.13 Částečně – CI připraveno a lokálně ověřeno, běh na GitHubu po pushi.
+- 10.10 Plný Docker setup z čistého klonu ověřen.
+- 10.11 README sladěno se serverem.
+- 10.12 Finální review hotov, omezení v README.
+- 10.13 Zrušeno vlastníkem – CI mimo plán.

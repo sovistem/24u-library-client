@@ -2,7 +2,7 @@
 Revize 5 | 18. 12. 2026
 
 ## Kontext a hranice
-Společná dokumentace je v backend repo (sibling `../24u-library-server/docs/`, skutečnou cestu ověř). Před prací čti REQUIREMENTS, DECISIONS, OPEN_QUESTIONS, ROADMAP, DATA_MODEL, API_DESIGN, SECURITY, UX_DESIGN; také místní README, DEVELOPMENT_STATUS, package.json/lock, kód, testy, git status. Pokud IDE sandbox sibling neumožňuje, požádej o zpřístupnění přes workspace nebo explicitní předání dokumentů; nevymýšlej kontrakty. Dokumentace v backendu je jediná autoritativní kopie. Needituj backend bez pověření. Schválené změny architektury pouze se souhlasem vlastníka a aktualizací společných docs.
+Společná dokumentace je v backend repo (sibling `../24u-library-server/docs/`, skutečnou cestu ověř). Před prací čti REQUIREMENTS, DECISIONS, DATA_MODEL, API_DESIGN, SECURITY, UX_DESIGN; také místní README, DEVELOPMENT_STATUS, package.json/lock, kód, testy, git status. Pokud IDE sandbox sibling neumožňuje, požádej o zpřístupnění přes workspace nebo explicitní předání dokumentů; nevymýšlej kontrakty. Dokumentace v backendu je jediná autoritativní kopie. Needituj backend bez pověření. Schválené změny architektury pouze se souhlasem vlastníka a aktualizací společných docs.
 
 ## Stack a pravidla
 Vue 3 Composition API, TypeScript, Vite, PrimeVue, vlastní SCSS, Vue Router, Pinia setup stores, Axios, Valibot, vue-i18n (cs). Anglické názvy v kódu; UI texty přes i18n včetně aria/tooltipů. Bez dalšího UI frameworku, bez předčasných abstrakcí. Dodrž stávající lint a strict TS, nepoužívej any jako zkratku. Reuse komponenty přiměřeně DRY/KISS/YAGNI/SOLID.
@@ -14,7 +14,7 @@ Vue 3 Composition API, TypeScript, Vite, PrimeVue, vlastní SCSS, Vue Router, Pi
 - U všech formulářů parsuj pracovní data přes Valibot na DTO v LocalData. Podle celé cesty každé chyby zobraz přeloženou zprávu přímo u příslušného pole přes FormField. Neopakuj validaci v komponentě ani chyby polí v Toastu. Při neúspěchu neodesílej požadavek.
 - F-10. Veřejné runtime nastavení v public/config.js bez secrets. Číst window.config pouze v src/externalconfig.ts, před startem ověřit přes Valibot a dále používat typovaný výstup.
 - Responzivita: mobile-first SCSS mapa + CSS variables, jeden ResizeObserver v LayoutStore, v-breakpoint třídy bp-xs až bp-xxl, cleanup subscriptions. CSS pro běžný layout. Viz UX_DESIGN.md.
-- MVP podle [zadání](Zadani_web_fm_ux.pdf) má přednost před P1. CI zachovat. Vitest cílit na vlastní rizikovou logiku (relace, DTO, query, chyby API). UI a více záložek ověřovat ručně. Nezavádět Playwright ani Storybook. Build z lockfile, ověř dostupné skripty; audit bez automatického force fix.
+- MVP podle [zadání](Zadani_web_fm_ux.pdf) má přednost před P1. CI je mimo aktuální plán (rozhodnutí vlastníka 18. 12. 2026). Vitest cílit na vlastní rizikovou logiku (relace, DTO, query, chyby API). UI a více záložek ověřovat ručně. Nezavádět Playwright ani Storybook. Build z lockfile, ověř dostupné skripty; audit bez automatického force fix.
 
 - Vlastní ikony přidávej jako Vue komponenty s inline SVG v `src/components/icons/`. Nepoužívej ikonový font ani třídy PrimeIcons.
 

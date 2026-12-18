@@ -16,7 +16,7 @@ import { routeTo } from '@/helpers/route-target.helper.ts'
 import { Breakpoint } from '@/model/breakpoint.enum'
 import { routes } from '@/router/route.registry'
 import { scrollBehavior } from '@/helpers/scroll-behavior.helper.ts'
-import { clearAccessToken } from '@/helpers/access-token.helper'
+import { clearAccessToken, saveAccessToken } from '@/helpers/access-token.helper'
 import { useAuthStore } from '@/stores/auth.store'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useBooksStore } from '@/stores/books.store'
@@ -254,6 +254,84 @@ describe('App', () => {
       expect(wrapper.find('main tbody .p-skeleton').exists()).toBe(false)
       expect(wrapper.get('main tbody a').text()).toBe('Duna')
       expect(wrapper.find('main .visually-hidden[role="status"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('moves to the last remaining page after deleting the only book on a page', async () => {
+    const id = '01936abc-7def-7000-8000-123456789abc'
+    const book = {
+      id,
+      title: 'Duna',
+      author: { givenNames: 'Frank', familyName: 'Herbert' },
+      publicationYear: 1965,
+      rating: null,
+    }
+    const other = { ...book, id: '01936abc-7def-7000-8000-123456789abd', title: 'Hobit' }
+    let deleted = false
+    request.mockImplementation(async ({ url, method, params }) => {
+      if (url === '/api/auth/me') {
+        return {
+          status: 200,
+          data: {
+            id: '01936abc-7def-7000-8000-000000000001',
+            username: 'admin',
+            givenNames: 'Jan',
+            familyName: 'Novák',
+          },
+        }
+      }
+      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === `/api/books/${id}` && method === 'delete') {
+        deleted = true
+        return { status: 204, data: '' }
+      }
+      if (url === `/api/books/${id}`) {
+        return {
+          status: 200,
+          data: {
+            ...book,
+            annotation: null,
+            createdAt: '2026-01-02T12:34:56Z',
+            updatedAt: '2026-01-02T12:34:56Z',
+          },
+        }
+      }
+      if (url === '/api/books') {
+        const total = deleted ? 1 : 2
+        const items = params.page === 1 ? [other] : deleted ? [] : [book]
+        return {
+          status: 200,
+          data: {
+            items,
+            pagination: { page: params.page, pageSize: 1, totalItems: total, totalPages: total },
+          },
+        }
+      }
+      return { status: 200, data: { totalBooks: 2 } }
+    })
+    saveAccessToken('a'.repeat(64), 900)
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.bookDetail(id, { page: 2, pageSize: 1 }))
+    const wrapper = mountApp(router, pinia)
+    try {
+      await useAuthStore(pinia).initializeAsync()
+      const deleteButton = () =>
+        document.querySelector<HTMLButtonElement>('button[aria-label="Smazat knihu"]')
+      await vi.waitFor(() => expect(deleteButton()).not.toBeNull())
+      deleteButton()!.click()
+      await vi.waitFor(() =>
+        expect(document.querySelector('.p-confirmdialog-accept-button')).not.toBeNull(),
+      )
+      document.querySelector<HTMLButtonElement>('.p-confirmdialog-accept-button')!.click()
+
+      // Page 1 is the default, so it disappears from the URL while pageSize stays.
+      await vi.waitFor(() => expect(wrapper.find('main tbody a').text()).toBe('Hobit'))
+      expect(deleted).toBe(true)
+      expect(router.currentRoute.value.path).toBe('/books')
+      expect(router.currentRoute.value.query).toEqual({ pageSize: '1' })
     } finally {
       wrapper.unmount()
     }

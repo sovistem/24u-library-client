@@ -2,13 +2,13 @@
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
-import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/api-error.class'
 import FormField from '@/components/FormField.vue'
+import RatingInput from '@/components/RatingInput.vue'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import { currentUtcYear, type BookWriteRequest } from '@/model/dto/book-write.request'
 import {
@@ -24,7 +24,7 @@ const props = defineProps<{
   save: (book: BookWriteRequest) => Promise<unknown>
 }>()
 const emit = defineEmits<{ cancel: []; saved: [] }>()
-const { t, n } = useI18n()
+const { t } = useI18n()
 
 const form = useTemplateRef('form')
 const data = ref(new BookFormLocalData(props.book))
@@ -38,13 +38,6 @@ const errors = computed<BookFormErrors>(() => ({
   ...(submitted.value ? validation.value.errors : {}),
 }))
 const maxYear = currentUtcYear()
-const ratingOptions = computed(() => [
-  { label: t('books.unrated'), value: null },
-  ...Array.from({ length: 10 }, (_, index) => {
-    const value = (index + 1) / 2
-    return { label: t('books.ratingValue', { value: n(value) }), value }
-  }),
-])
 
 const error = (field: keyof BookFormErrors) => {
   const key = errors.value[field]
@@ -61,10 +54,10 @@ function applyServerError(failure: unknown) {
     formError.value = 'bookForm.saveFailed'
     return
   }
-  if (failure.kind === 'timeout' || failure.kind === 'network') {
+  if (ApiError.isOutcomeUnknown(failure)) {
     // The write may have been committed; never repeat it automatically.
     formError.value = 'bookForm.outcomeUnknown'
-  } else if (failure.status === 409 && failure.code === 'DUPLICATE_BOOK') {
+  } else if (ApiError.matches(failure, 409, 'DUPLICATE_BOOK')) {
     serverErrors.value = { title: 'bookForm.errors.duplicate' }
     formError.value = 'bookForm.duplicate'
   } else if (failure.status === 422 && failure.fieldErrors) {
@@ -198,14 +191,11 @@ defineExpose({
         :label="t('books.rating')"
         :error="error('rating')"
       >
-        <Select
+        <RatingInput
+          :id="field.id"
           v-model="data.values.rating"
-          :label-id="field.id"
-          :aria-invalid="field['aria-invalid']"
+          :aria-label="t('books.rating')"
           :aria-describedby="field['aria-describedby']"
-          :options="ratingOptions"
-          option-label="label"
-          option-value="value"
           :disabled="submitting"
           :invalid="!!errors.rating"
           @update:model-value="clearServerError('rating')"
@@ -240,7 +230,6 @@ defineExpose({
       <Button
         type="button"
         severity="secondary"
-        variant="outlined"
         :label="t('common.cancel')"
         :disabled="submitting"
         @click="emit('cancel')"
@@ -266,6 +255,7 @@ defineExpose({
 .author,
 .numbers {
   display: grid;
+  align-items: start;
   gap: var(--library-space-4);
 
   @include bp.breakpoint-up(sm) {

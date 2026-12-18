@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Drawer from 'primevue/drawer'
+import Skeleton from 'primevue/skeleton'
 import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -8,7 +9,7 @@ import { ApiError } from '@/api/api-error.class'
 import PencilIcon from '@/components/icons/PencilIcon.vue'
 import StarIcon from '@/components/icons/StarIcon.vue'
 import TrashIcon from '@/components/icons/TrashIcon.vue'
-import { useConfirmation } from '@/composables/confirmation.composable'
+import { useConfirmation, useDiscardConfirmation } from '@/composables/confirmation.composable'
 import { useNotification } from '@/composables/notification.composable'
 import { useUnsavedChanges } from '@/composables/unsaved-changes.composable'
 import type { BookWriteRequest } from '@/model/dto/book-write.request'
@@ -50,14 +51,7 @@ watch(
   },
 )
 
-const confirmDiscard = () =>
-  confirm({
-    header: t('bookForm.discardTitle'),
-    message: t('bookForm.discardMessage'),
-    acceptLabel: t('bookForm.discard'),
-    rejectLabel: t('bookForm.keepEditing'),
-    danger: true,
-  })
+const confirmDiscard = useDiscardConfirmation()
 
 async function leaveEditingAsync() {
   if (form.value?.submitting) return false
@@ -105,13 +99,10 @@ async function deleteAsync() {
     emit('deleted')
   } catch (error) {
     // 404 means the book is already gone, which is the requested outcome.
-    if (error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND') {
+    if (ApiError.matches(error, 404, 'NOT_FOUND')) {
       notification.showSuccess(t('bookDelete.alreadyGone'))
       emit('deleted')
-    } else if (
-      error instanceof ApiError &&
-      (error.kind === 'timeout' || error.kind === 'network')
-    ) {
+    } else if (ApiError.isOutcomeUnknown(error)) {
       notification.showError(t('bookDelete.outcomeUnknown'))
     } else {
       notification.showError(t('bookDelete.failed'))
@@ -220,16 +211,47 @@ async function deleteAsync() {
       <h3>{{ t('books.annotation') }}</h3>
       <p class="annotation">{{ book.annotation || t('books.noAnnotation') }}</p>
     </article>
-    <p
+    <div
       v-else
-      role="status"
+      class="detail-skeleton"
     >
-      {{ t('common.loading') }}
-    </p>
+      <span
+        class="visually-hidden"
+        role="status"
+      >
+        {{ t('common.loading') }}
+      </span>
+      <!-- Mirrors the detail layout: title, author line, rating, annotation. -->
+      <div aria-hidden="true">
+        <Skeleton
+          width="60%"
+          height="2.5rem"
+        />
+        <Skeleton
+          width="40%"
+          height="1.5rem"
+        />
+        <Skeleton
+          width="10rem"
+          height="1.5rem"
+        />
+        <Skeleton
+          v-for="line in 4"
+          :key="line"
+          :width="line === 4 ? '55%' : '100%'"
+        />
+      </div>
+    </div>
   </Drawer>
 </template>
 
 <style scoped lang="scss">
+.detail-skeleton > div {
+  display: grid;
+  gap: var(--library-space-4);
+  max-width: 72ch;
+}
+
 .drawer-header {
   display: flex;
   align-items: center;

@@ -89,9 +89,8 @@ async function selectFileAsync(event: Event) {
 }
 
 function describeFailure(error: unknown) {
+  if (ApiError.isOutcomeUnknown(error)) return 'bookImport.errors.outcomeUnknown'
   if (!(error instanceof ApiError)) return 'bookImport.errors.failed'
-  if (error.kind === 'timeout' || error.kind === 'network')
-    return 'bookImport.errors.outcomeUnknown'
   switch (error.status) {
     case 400:
       return 'bookImport.errors.invalidJson'
@@ -232,7 +231,6 @@ watch(
         <Button
           type="button"
           severity="secondary"
-          variant="outlined"
           :label="t(result ? 'common.close' : 'common.cancel')"
           :disabled="importing"
           @click="visible = false"

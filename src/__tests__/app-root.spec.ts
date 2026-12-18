@@ -4,6 +4,7 @@ import { AxiosError } from 'axios'
 import PrimeVue from 'primevue/config'
 import ConfirmationService from 'primevue/confirmationservice'
 import ToastService from 'primevue/toastservice'
+import Tooltip from 'primevue/tooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -37,7 +38,7 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
     attachTo: document.body,
     global: {
       stubs: { transition: false },
-      directives: { breakpoint: breakpointDirective },
+      directives: { breakpoint: breakpointDirective, tooltip: Tooltip },
       plugins: [
         pinia,
         i18n,
@@ -139,7 +140,7 @@ describe('App', () => {
     const wrapper = mountApp(router, pinia)
     try {
       await flushPromises()
-      expect(wrapper.find('.admin-actions').exists()).toBe(false)
+      expect(wrapper.find('.add-button').exists()).toBe(false)
       const auth = useAuthStore(pinia)
       request
         .mockResolvedValueOnce({
@@ -157,13 +158,15 @@ describe('App', () => {
         })
       await auth.loginAsync(() => ({ username: 'admin', password: 'example' }))
       await flushPromises()
-      expect(wrapper.get('.admin-actions').text()).toContain('Přidat knihu')
+      expect(wrapper.get('.add-button').text()).toContain('Přidat knihu')
+      expect(wrapper.get('.import-button').attributes('aria-label')).toBe('Importovat')
+      expect(wrapper.get('.print-button').attributes('aria-label')).toBe('Vytisknout seznam')
       expect(wrapper.text()).toContain('Počet výsledků: 3')
 
       request.mockResolvedValueOnce({ status: 204, data: '' })
       await auth.logoutAsync()
       await flushPromises()
-      expect(wrapper.find('.admin-actions').exists()).toBe(false)
+      expect(wrapper.find('.add-button').exists()).toBe(false)
       expect(wrapper.text()).toContain('Počet výsledků: 3')
     } finally {
       wrapper.unmount()
@@ -212,6 +215,45 @@ describe('App', () => {
         document.querySelector('img[src="x"], .book-detail b, .annotation a, main script'),
       ).toBeNull()
       expect((window as { __xss?: number }).__xss).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('shows skeleton rows with an announced status while the catalog loads', async () => {
+    let finish: (value: { status: number; data: unknown }) => void = () => undefined
+    request.mockImplementation(async ({ url }) => {
+      if (url === '/api/books') return new Promise((resolve) => (finish = resolve))
+      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      return { status: 200, data: { totalBooks: 1 } }
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.books({ pageSize: 50 }))
+    const wrapper = mountApp(router)
+    try {
+      await vi.waitFor(() => expect(wrapper.findAll('main tbody tr')).toHaveLength(10))
+      expect(wrapper.findAll('main tbody .p-skeleton')).toHaveLength(40)
+      expect(wrapper.find('main tbody a').exists()).toBe(false)
+      expect(wrapper.get('main .visually-hidden[role="status"]').text()).toBe('Načítání…')
+
+      const book = {
+        id: '01936abc-7def-7000-8000-123456789abc',
+        title: 'Duna',
+        author: { givenNames: 'Frank', familyName: 'Herbert' },
+        publicationYear: 1965,
+        rating: null,
+      }
+      finish({
+        status: 200,
+        data: {
+          items: [book],
+          pagination: { page: 1, pageSize: 50, totalItems: 1, totalPages: 1 },
+        },
+      })
+      await flushPromises()
+      expect(wrapper.find('main tbody .p-skeleton').exists()).toBe(false)
+      expect(wrapper.get('main tbody a').text()).toBe('Duna')
+      expect(wrapper.find('main .visually-hidden[role="status"]').exists()).toBe(false)
     } finally {
       wrapper.unmount()
     }

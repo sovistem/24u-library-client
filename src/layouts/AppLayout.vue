@@ -14,7 +14,7 @@ import Avatar from 'primevue/avatar'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 
-import { useConfirmation } from '@/composables/confirmation.composable'
+import { useDiscardConfirmation } from '@/composables/confirmation.composable'
 import { useNotification } from '@/composables/notification.composable'
 import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable'
 
@@ -72,18 +72,12 @@ function closeLogin() {
   account.value?.focus()
 }
 
-const confirm = useConfirmation()
+const confirmDiscard = useDiscardConfirmation()
 // Unsaved admin input is guarded only while signed in; logout always wins and drops it.
 const guarded = () => Boolean(auth.verifiedUser) && hasUnsavedChanges()
 const removeGuard = useRouter().beforeEach(() => {
   if (!guarded()) return true
-  return confirm({
-    header: t('bookForm.discardTitle'),
-    message: t('bookForm.discardMessage'),
-    acceptLabel: t('bookForm.discard'),
-    rejectLabel: t('bookForm.keepEditing'),
-    danger: true,
-  })
+  return confirmDiscard()
 })
 const warnBeforeUnload = (event: BeforeUnloadEvent) => {
   if (guarded()) event.preventDefault()

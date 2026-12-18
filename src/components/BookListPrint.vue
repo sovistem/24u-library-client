@@ -74,8 +74,10 @@ watch(() => [props.query, props.disabled], resetPrint);
 
 <template>
   <Button
+    v-tooltip.bottom="t('books.print')"
     class="print-button"
-    :label="t('books.print')"
+    severity="secondary"
+    :aria-label="t('books.print')"
     :disabled="disabled || loading"
     :loading="loading"
     @click="printAsync"

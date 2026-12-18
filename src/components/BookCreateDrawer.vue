@@ -4,7 +4,7 @@ import { ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BookForm from '@/components/BookForm.vue'
-import { useConfirmation } from '@/composables/confirmation.composable'
+import { useDiscardConfirmation } from '@/composables/confirmation.composable'
 import { useUnsavedChanges } from '@/composables/unsaved-changes.composable'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import type { BookWriteRequest } from '@/model/dto/book-write.request'
@@ -21,18 +21,6 @@ const visible = ref(true)
 let created: BookDetail | null = null
 
 useUnsavedChanges(() => visible.value && Boolean(form.value?.dirty))
-
-function useDiscardConfirmation() {
-  const confirm = useConfirmation()
-  return () =>
-    confirm({
-      header: t('bookForm.discardTitle'),
-      message: t('bookForm.discardMessage'),
-      acceptLabel: t('bookForm.discard'),
-      rejectLabel: t('bookForm.keepEditing'),
-      danger: true,
-    })
-}
 
 async function requestCloseAsync() {
   if (form.value?.submitting) return

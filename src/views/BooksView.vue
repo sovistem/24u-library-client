@@ -3,6 +3,7 @@ import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable, { type DataTablePageEvent, type DataTableSortEvent } from 'primevue/datatable'
 import InputText from 'primevue/inputtext'
+import Skeleton from 'primevue/skeleton'
 import * as v from 'valibot'
 import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -13,10 +14,12 @@ import { useNotification } from '@/composables/notification.composable'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import { useAuthStore } from '@/stores/auth.store'
 import ChevronRightIcon from '@/components/icons/ChevronRightIcon.vue'
+import ImportIcon from '@/components/icons/ImportIcon.vue'
+import PlusIcon from '@/components/icons/PlusIcon.vue'
 import { normalizeBooksQuery } from '@/helpers/books-query.helper'
 import { bookListQuerySchema } from '@/model/dto/book-list.request'
 import { Route } from '@/router/route.enum'
-import { routeTo } from '@/helpers/route-target.helper.ts'
+import { routeTo } from '@/helpers/route-target.helper'
 import { useBooksStore } from '@/stores/books.store'
 
 const { t } = useI18n()
@@ -30,7 +33,7 @@ const auth = useAuthStore()
 const notification = useNotification()
 const createOpen = ref(false)
 const importOpen = ref(false)
-const adminActions = useTemplateRef('adminActions')
+const toolbar = useTemplateRef('toolbar')
 
 function reloadCatalog() {
   void books.loadCatalogAsync(catalogQuery.value)
@@ -52,18 +55,18 @@ async function reloadAfterDeleteAsync() {
   }
 }
 
-function returnFocusToActions() {
-  adminActions.value?.querySelector<HTMLElement>('button')?.focus()
+function focusAction(selector: string) {
+  toolbar.value?.querySelector<HTMLElement>(selector)?.focus()
 }
 
 function closeCreate() {
   createOpen.value = false
-  returnFocusToActions()
+  focusAction('.add-button')
 }
 
 function closeImport() {
   importOpen.value = false
-  returnFocusToActions()
+  focusAction('.import-button')
 }
 
 const capabilitiesRequest = new AbortController()
@@ -77,6 +80,14 @@ const pageSizes = computed(() => {
   if (!sizes.includes(parameters.value.pageSize)) sizes.push(parameters.value.pageSize)
   return sizes.sort((a, b) => a - b)
 })
+
+// While a page loads, placeholder rows keep the table height stable (capped to stay light).
+const showSkeleton = computed(() => books.catalogLoading && !books.catalog)
+const skeletonRows = computed(() =>
+  Array.from({ length: Math.min(parameters.value.pageSize, 10) }, (_, index) => ({
+    id: `skeleton-${index}`,
+  })),
+)
 
 const searchText = ref('')
 let searchTimer: number | undefined
@@ -164,7 +175,10 @@ function closeDetail() {
     {{ t('navigation.books') }}
   </h1>
   <label for="catalog-search">{{ t('books.search') }}</label>
-  <div class="catalog-toolbar">
+  <div
+    ref="toolbar"
+    class="catalog-toolbar"
+  >
     <InputText
       id="catalog-search"
       type="search"
@@ -173,30 +187,45 @@ function closeDetail() {
       maxlength="255"
       @update:model-value="scheduleSearch"
     />
-    <div
-      v-if="auth.verifiedUser"
-      ref="adminActions"
-      class="admin-actions"
-    >
-      <Button
-        :label="t('bookForm.add')"
-        aria-haspopup="dialog"
-        @click="createOpen = true"
-      />
-      <Button
-        :label="t('bookImport.open')"
-        severity="secondary"
-        variant="outlined"
-        aria-haspopup="dialog"
-        @click="importOpen = true"
-      />
-    </div>
-    <BookListPrint
-      :query="catalogQuery"
-      :disabled="
-        !books.catalog?.pagination.totalItems || searchText.trim() !== (catalogQuery.search ?? '')
-      "
+    <span
+      class="toolbar-divider"
+      aria-hidden="true"
     />
+    <div
+      class="toolbar-actions"
+    >
+      <BookListPrint
+        :query="catalogQuery"
+        :disabled="
+          !books.catalog?.pagination.totalItems || searchText.trim() !== (catalogQuery.search ?? '')
+        "
+      />
+      <template v-if="auth.verifiedUser">
+        <Button
+          v-tooltip.bottom="t('bookImport.open')"
+          class="import-button"
+          severity="secondary"
+          :aria-label="t('bookImport.open')"
+          aria-haspopup="dialog"
+          @click="importOpen = true"
+        >
+          <template #icon>
+            <ImportIcon />
+          </template>
+        </Button>
+      </template>
+    </div>
+    <Button
+      v-if="auth.verifiedUser"
+      class="add-button"
+      :label="t('bookForm.add')"
+      aria-haspopup="dialog"
+      @click="createOpen = true"
+    >
+      <template #icon>
+        <PlusIcon />
+      </template>
+    </Button>
   </div>
   <p
     v-if="books.catalog"
@@ -204,12 +233,19 @@ function closeDetail() {
   >
     {{ t('books.results', { count: books.catalog.pagination.totalItems }) }}
   </p>
+  <span
+    v-if="books.catalogLoading"
+    class="visually-hidden"
+    role="status"
+  >
+    {{ t('common.loading') }}
+  </span>
   <DataTable
     lazy
     :paginator="Boolean(books.catalog?.items.length)"
     data-key="id"
-    :value="books.catalog?.items"
-    :loading="books.catalogLoading"
+    :value="showSkeleton ? skeletonRows : books.catalog?.items"
+    :aria-busy="books.catalogLoading"
     :table-props="{ 'aria-label': t('navigation.books') }"
     :first="(parameters.page - 1) * parameters.pageSize"
     :rows="parameters.pageSize"
@@ -222,9 +258,6 @@ function closeDetail() {
     @page="changePage"
     @sort="changeSort"
   >
-    <template #loading>
-      <span role="status">{{ t('common.loading') }}</span>
-    </template>
     <template #empty>
       <div v-if="books.catalogFailed">
         <span role="alert">{{ t('books.catalogError') }}</span>
@@ -250,7 +283,13 @@ function closeDetail() {
       sortable
     >
       <template #body="{ data }">
+        <Skeleton
+          v-if="showSkeleton"
+          width="70%"
+          aria-hidden="true"
+        />
         <RouterLink
+          v-else
           :to="routeTo.bookDetail(data.id, catalogQuery)"
           @click="detailTrigger = $event.currentTarget"
         >
@@ -264,17 +303,38 @@ function closeDetail() {
       sortable
     >
       <template #body="{ data }">
-        {{ data.author.givenNames }} {{ data.author.familyName }}
+        <Skeleton
+          v-if="showSkeleton"
+          width="60%"
+          aria-hidden="true"
+        />
+        <template v-else>{{ data.author.givenNames }} {{ data.author.familyName }}</template>
       </template>
     </Column>
     <Column
       field="publicationYear"
       :header="t('books.publicationYear')"
       sortable
-    />
+    >
+      <template #body="{ data }">
+        <Skeleton
+          v-if="showSkeleton"
+          width="3rem"
+          aria-hidden="true"
+        />
+        <template v-else>{{ data.publicationYear }}</template>
+      </template>
+    </Column>
     <Column style="width: 1%">
       <template #body="{ data }">
+        <Skeleton
+          v-if="showSkeleton"
+          width="5rem"
+          height="2.75rem"
+          aria-hidden="true"
+        />
         <Button
+          v-else
           as-child
           variant="text"
           v-slot="{ class: buttonClass }"
@@ -324,21 +384,74 @@ label {
 
 .catalog-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--library-space-3);
-  justify-content: space-between;
   margin-bottom: var(--library-space-4);
 }
 
-.admin-actions {
+.toolbar-divider {
+  align-self: stretch;
+  width: 1px;
+  margin-block: var(--library-space-1);
+  background: var(--p-content-border-color, #d4d4d8);
+}
+
+.toolbar-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--library-space-2);
+
+  // Every action keeps the 44px touch target.
+  :deep(.p-button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.add-button {
+  flex: none;
+  min-height: 44px;
   margin-left: auto;
 }
 
+// On phones the add action is icon-only too; its aria-label comes from the visible label above sm.
+@include breakpoints.breakpoint-down(sm) {
+  .add-button :deep(.p-button-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+// Paging centred, rows-per-page select at the right edge.
+:deep(.p-paginator-content) {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
+  width: 100%;
+}
+
+:deep(.p-paginator-prev) {
+  grid-column: 2;
+}
+
+:deep(.p-paginator-current) {
+  grid-column: 3;
+}
+
+:deep(.p-paginator-next) {
+  grid-column: 4;
+}
+
+:deep(.p-paginator-rpp-dropdown) {
+  grid-column: 5;
+  justify-self: end;
+}
+
 #catalog-search {
-  width: min(100%, 28rem);
+  flex: 0 1 28rem;
+  min-width: 0;
 }
 
 .detail-button {

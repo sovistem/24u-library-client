@@ -1,6 +1,6 @@
 import type { RouterScrollBehavior } from 'vue-router'
 
-import { Route } from '../router/route.enum.ts'
+import { Route } from '@/router/route.enum'
 
 function isCatalog(name: Route | undefined) {
   return name === Route.Books || name === Route.BookDetail

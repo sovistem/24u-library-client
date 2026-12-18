@@ -41,9 +41,7 @@ export async function getBookAsync(
   try {
     return await api.getAsync(`/api/books/${id}`, bookDetailSchema, options)
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404 && error.code === 'NOT_FOUND') {
-      return null
-    }
+    if (ApiError.matches(error, 404, 'NOT_FOUND')) return null
     throw error
   }
 }

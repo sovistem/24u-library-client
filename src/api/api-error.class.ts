@@ -25,6 +25,21 @@ export class ApiError extends Error {
     this.fieldErrors = problem?.errors
   }
 
+  /** True for an HTTP error with exactly this status and Problem Details code. */
+  static matches(error: unknown, status: number, code: string): boolean {
+    return (
+      error instanceof ApiError &&
+      error.kind === 'http' &&
+      error.status === status &&
+      error.code === code
+    )
+  }
+
+  /** True when no response arrived, so a write may or may not have been applied. */
+  static isOutcomeUnknown(error: unknown): boolean {
+    return error instanceof ApiError && (error.kind === 'timeout' || error.kind === 'network')
+  }
+
   static fromResponse(status: number, data: unknown) {
     const result = v.safeParse(problemSchema, data)
     if (!result.success || result.output.status !== status) {

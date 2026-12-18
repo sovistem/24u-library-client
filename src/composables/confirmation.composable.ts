@@ -1,4 +1,5 @@
 import { useConfirm } from 'primevue/useconfirm'
+import { useI18n } from 'vue-i18n'
 
 type ConfirmationOptions = {
   header: string
@@ -27,11 +28,25 @@ export function useConfirmation() {
           label: options.acceptLabel,
           severity: options.danger ? 'danger' : undefined,
         },
-        rejectProps: { label: options.rejectLabel, severity: 'secondary', variant: 'outlined' },
+        rejectProps: { label: options.rejectLabel, severity: 'secondary' },
         defaultFocus: 'reject',
         accept: () => settle(true),
         reject: () => settle(false),
         onHide: () => settle(false),
       })
+    })
+}
+
+// Shared question before unsaved form changes are thrown away.
+export function useDiscardConfirmation() {
+  const { t } = useI18n()
+  const confirm = useConfirmation()
+  return () =>
+    confirm({
+      header: t('bookForm.discardTitle'),
+      message: t('bookForm.discardMessage'),
+      acceptLabel: t('bookForm.discard'),
+      rejectLabel: t('bookForm.keepEditing'),
+      danger: true,
     })
 }

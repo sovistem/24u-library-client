@@ -3,9 +3,10 @@ import Button from 'primevue/button'
 import { onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Card from 'primevue/card'
+import Skeleton from 'primevue/skeleton'
 
 import { useDashboardStore } from '@/stores/dashboard.store'
-import {routeTo} from "@/helpers/route-target.helper.ts";
+import { routeTo } from '@/helpers/route-target.helper'
 
 const { t } = useI18n()
 const dashboard = useDashboardStore()
@@ -21,7 +22,18 @@ onUnmounted(dashboard.cancelLoading)
       <Card class="card card-books">
         <template #title>{{ t('dashboard.totalBooks') }}</template>
         <template #content>
-          <span v-if="dashboard.isLoading">{{ t('common.loading') }}</span>
+          <template v-if="dashboard.isLoading">
+            <Skeleton
+              class="value-skeleton"
+              width="4rem"
+              height="2.5rem"
+              aria-hidden="true"
+            />
+            <span
+              class="visually-hidden"
+              role="status"
+            >{{ t('common.loading') }}</span>
+          </template>
           <span
             v-else-if="dashboard.totalBooks !== null"
             class="card-value"
@@ -68,6 +80,10 @@ onUnmounted(dashboard.cancelLoading)
     &:active {
       background-color: darken(#d94e34, 10%);
     }
+  }
+  // Light skeleton so it stays visible on the coloured card.
+  .value-skeleton {
+    background-color: rgb(255 255 255 / 30%);
   }
   &.card-placeholder {
     background-color: #c6c6c6;

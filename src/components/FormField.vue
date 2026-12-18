@@ -33,6 +33,8 @@ const errorId = inputId + '-error'
 <style scoped lang="scss">
 .form-field {
   display: grid;
+  // Keep label, control and error packed at the top when a neighbouring field is taller.
+  align-content: start;
   gap: var(--library-space-1);
 }
 

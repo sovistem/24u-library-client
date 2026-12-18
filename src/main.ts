@@ -1,6 +1,7 @@
 import PrimeVue from 'primevue/config'
 import ConfirmationService from 'primevue/confirmationservice'
 import ToastService from 'primevue/toastservice'
+import Tooltip from 'primevue/tooltip'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
@@ -30,6 +31,7 @@ if (config.valid) {
   app.use(pinia)
   void useAuthStore(pinia).initializeAsync()
   app.directive('breakpoint', breakpointDirective)
+  app.directive('tooltip', Tooltip)
   app.use(i18n)
   app.use(router)
   app.mount('#app')

@@ -98,7 +98,8 @@
       "rating": "Vyberte hodnocení od 0,5 do 5 po půlbodech, nebo bez hodnocení.",
       "annotation": "Anotace může mít nejvýše 10 000 znaků.",
       "duplicate": "Tato kniha už v katalogu existuje."
-    }
+    },
+    "clearRating": "Zrušit hodnocení"
   },
   "bookDelete": {
     "action": "Smazat knihu",

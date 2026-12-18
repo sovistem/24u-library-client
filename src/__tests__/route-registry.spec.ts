@@ -3,7 +3,8 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import { createMemoryHistory, createRouter, RouterLink } from 'vue-router'
 
 import { routeTo } from '@/helpers/route-target.helper.ts'
-import type { BooksQuery, RouteTarget } from '@/router/route-params.type'
+import type { BooksQuery } from '@/model/dto/book-list.request'
+import type { RouteTarget } from '@/router/route-params.type'
 import { Route } from '@/router/route.enum'
 import { routes } from '@/router/route.registry'
 

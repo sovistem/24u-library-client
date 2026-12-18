@@ -582,6 +582,9 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - Klientské README sladěno s D-42 a skutečným stavem. Úpravy backendového README a společných docs nebyly pověřeny.
 - [~] 10.12 Finální review, známá omezení a podklady k předání.
   - Známá omezení uvedena v README. Finální review po dokončení ručních kroků a Compose.
+  - Review čitelnosti (KISS/YAGNI): smazány nepotřebné `eslint.config.{js,d.ts}`, ESLint 10 čte `eslint.config.ts` přímo. `src/api/api-error.class.ts` – ApiError.matches a isOutcomeUnknown nahrazují opakované kontroly v auth store, službě knih, BookForm, detailu a importu. `src/composables/confirmation.composable.ts` – jeden useDiscardConfirmation místo tří kopií. `src/stores/auth.store.ts` – pomocníci apiFor a signOutLocally. Importy mezi adresáři přes @/ bez přípony .ts.
+  - Skeleton načítání: `src/views/DashboardView.vue` (počet knih), `src/views/BooksView.vue` (až 10 řádků tabulky), `src/components/BookDetailDrawer.vue` (rozvržení detailu). Text Načítání… zůstává pro čtečky jako visually-hidden role=status, `src/assets/styles/main.scss` přidává utilitu a vypnutí animace při prefers-reduced-motion. Test v `src/__tests__/app-root.spec.ts`.
+  - 18. 12. 2026 – Vitest 200/200, vue-tsc, build, ESLint a Oxlint prošly. Vzhled skeletonu v prohlížeči neověřen.
 - [~] 10.13 Zapojit CI z lockfile pro lint, typovou kontrolu, Vitest, build a audit. Ověřit výsledek běhu.
   - `.github/workflows/ci.yml` – npm ci, Oxlint, ESLint bez --fix, type check, Vitest, build, audit produkčních závislostí a docker build. Všechny kroky kromě docker build prošly lokálně z čisté instalace. Běh na GitHubu vyžaduje push.
   - 18. 12. 2026 – Vitest 199/199, vue-tsc, build, ESLint a Oxlint prošly.

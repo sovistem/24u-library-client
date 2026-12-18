@@ -13,7 +13,6 @@ export type RouteParams = {
   [Route.NotFound]: { pathMatch: string[] }
 }
 
-export type { BooksQuery }
 
 // Vue Router allows omitted params for relative navigation. Our targets must be self-contained.
 export type RouteTarget<R extends Route = Route> = {

@@ -23,23 +23,7 @@ type AuthState =
   | { status: 'initializing' | 'anonymous' | 'unavailable' }
   | { status: 'authenticated'; user: CurrentUser; access: AccessTokenRecord }
 
-function isUnauthorized(error: unknown) {
-  return (
-    error instanceof ApiError &&
-    error.kind === 'http' &&
-    error.status === 401 &&
-    error.code === 'UNAUTHORIZED'
-  )
-}
-
-function isSessionConflict(error: unknown) {
-  return (
-    error instanceof ApiError &&
-    error.kind === 'http' &&
-    error.status === 409 &&
-    error.code === 'AUTH_SESSION_CONFLICT'
-  )
-}
+const isUnauthorized = (error: unknown) => ApiError.matches(error, 401, 'UNAUTHORIZED')
 
 export type RefreshResult = 'refreshed' | 'signedOut' | 'unavailable'
 export type LogoutResult = 'signedOut' | 'conflict' | 'unconfirmed'
@@ -62,10 +46,17 @@ export const useAuthStore = defineStore('auth', () => {
   const withAuthLock = <Result>(task: () => Promise<Result>): Promise<Result> =>
     navigator.locks ? navigator.locks.request('library-auth', task) : task()
 
+  const apiFor = (accessToken: string) => new AuthenticatedApi(api.apiOrigin, accessToken)
+
+  // Drops the token and identity in this tab; the catalog lives in other stores and stays.
+  const signOutLocally = () => {
+    clearAccessToken()
+    state.value = { status: 'anonymous' }
+  }
+
   const verifyAsync = async (access: AccessTokenRecord) => {
-    const authenticatedApi = new AuthenticatedApi(api.apiOrigin, access.accessToken)
     try {
-      const user = await getCurrentUserAsync(authenticatedApi)
+      const user = await getCurrentUserAsync(apiFor(access.accessToken))
       if (access.expiresAt <= Date.now()) return false
       state.value = { status: 'authenticated', user, access }
       return true
@@ -144,10 +135,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (error) {
       if (!isUnauthorized(error)) return 'unavailable'
     }
-    if (state.value === current) {
-      clearAccessToken()
-      state.value = { status: 'anonymous' }
-    }
+    if (state.value === current) signOutLocally()
     return 'signedOut'
   }
 
@@ -158,9 +146,6 @@ export const useAuthStore = defineStore('auth', () => {
     })
     return refreshRequest
   }
-
-  const sessionApi = (session: Extract<AuthState, { status: 'authenticated' }>) =>
-    new AuthenticatedApi(api.apiOrigin, session.access.accessToken)
 
   // Runs a protected request with the current token. Only a 401 from authentication, which the
   // server returns before any business work, is repeated once after a refresh in the same session.
@@ -182,7 +167,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     try {
-      return await operation(sessionApi(session))
+      return await operation(apiFor(session.access.accessToken))
     } catch (error) {
       if (!isUnauthorized(error)) throw error
       // A concurrent caller may already have refreshed while this request was in flight.
@@ -196,30 +181,27 @@ export const useAuthStore = defineStore('auth', () => {
       ) {
         throw error
       }
-      return operation(sessionApi(current))
+      return operation(apiFor(current.access.accessToken))
     }
   }
 
   const performLogoutAsync = async (): Promise<LogoutResult> => {
     const current = state.value
     if (current.status !== 'authenticated') {
-      clearAccessToken()
-      state.value = { status: 'anonymous' }
+      signOutLocally()
       return 'signedOut'
     }
 
     try {
-      await requestLogoutAsync(new AuthenticatedApi(api.apiOrigin, current.access.accessToken))
+      await requestLogoutAsync(apiFor(current.access.accessToken))
     } catch (error) {
       // A conflict leaves the server session untouched. A missing response is not proof of logout.
-      if (isSessionConflict(error)) return 'conflict'
-      clearAccessToken()
-      state.value = { status: 'anonymous' }
+      if (ApiError.matches(error, 409, 'AUTH_SESSION_CONFLICT')) return 'conflict'
+      signOutLocally()
       return 'unconfirmed'
     }
 
-    clearAccessToken()
-    state.value = { status: 'anonymous' }
+    signOutLocally()
     return 'signedOut'
   }
 
@@ -247,17 +229,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
     // The record may belong to another identity, so verify it before showing anything new.
     try {
-      const user = await getCurrentUserAsync(
-        new AuthenticatedApi(api.apiOrigin, stored.accessToken),
-      )
+      const user = await getCurrentUserAsync(apiFor(stored.accessToken))
       const latest = readAccessToken()
       if (latest?.accessToken !== stored.accessToken || stored.expiresAt <= Date.now()) return
       state.value = { status: 'authenticated', user, access: stored }
     } catch (error) {
       // A rejected token means that session is over; an outage leaves the state for the next check.
       if (isUnauthorized(error) && readAccessToken()?.accessToken === stored.accessToken) {
-        clearAccessToken()
-        state.value = { status: 'anonymous' }
+        signOutLocally()
       }
     }
   }

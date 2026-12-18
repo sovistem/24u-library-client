@@ -8,6 +8,8 @@ import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch
 import { useI18n } from 'vue-i18n'
 import { RouterLink, stringifyQuery, useRoute, useRouter } from 'vue-router'
 
+import BookListPrint from '@/components/BookListPrint.vue'
+import ChevronRightIcon from '@/components/icons/ChevronRightIcon.vue'
 import { normalizeBooksQuery } from '@/helpers/books-query.helper'
 import { bookListQuerySchema } from '@/model/dto/book-list.request'
 import { Route } from '@/router/route.enum'
@@ -59,6 +61,8 @@ function changeSort(event: DataTableSortEvent) {
   void router.push(routeTo.books({ ...catalogQuery.value, page: 1, sortBy, sortDirection }))
 }
 
+let detailTrigger: HTMLElement | null = null
+
 watch(
   catalogQuery,
   (query, previous) => {
@@ -75,6 +79,7 @@ watch(
 
     // Only the catalog parameters matter when opening or closing a detail.
     if (!previous || stringifyQuery(previous) !== key) {
+      detailTrigger = null
       void books.loadCatalogAsync(query)
     }
   },
@@ -83,26 +88,27 @@ watch(
 onUnmounted(() => {
   window.clearTimeout(searchTimer)
   books.cancelCatalogRequest()
+  books.clearDetail()
 })
 
+const bookId = computed(() => (route.name === Route.BookDetail ? route.params.id : undefined))
 const catalogHeading = useTemplateRef('catalogHeading')
 
-watch(
-  () => route.name,
-  (current, previous) => {
-    if (
-      previous === Route.BookDetail &&
-      current === Route.Books &&
-      document.activeElement === document.body
-    ) {
-      catalogHeading.value?.focus({ preventScroll: true })
-    }
-  },
-  { flush: 'post' },
-)
+function finishClosingDetail() {
+  if (bookId.value) return
+  books.clearDetail()
+  const target = detailTrigger?.isConnected ? detailTrigger : catalogHeading.value
+  target?.focus({ preventScroll: true })
+}
 
 function closeDetail() {
-  void router.replace(routeTo.books(catalogQuery.value))
+  if (!bookId.value) return
+  const catalog = routeTo.books(catalogQuery.value)
+  if (router.options.history.state.back === router.resolve(catalog).fullPath) {
+    router.back()
+  } else {
+    void router.replace(catalog)
+  }
 }
 </script>
 
@@ -114,14 +120,22 @@ function closeDetail() {
     {{ t('navigation.books') }}
   </h1>
   <label for="catalog-search">{{ t('books.search') }}</label>
-  <InputText
-    id="catalog-search"
-    type="search"
-    :model-value="searchText"
-    :placeholder="t('books.searchPlaceholder')"
-    maxlength="255"
-    @update:model-value="scheduleSearch"
-  />
+  <div class="catalog-toolbar">
+    <InputText
+      id="catalog-search"
+      type="search"
+      :model-value="searchText"
+      :placeholder="t('books.searchPlaceholder')"
+      maxlength="255"
+      @update:model-value="scheduleSearch"
+    />
+    <BookListPrint
+      :query="catalogQuery"
+      :disabled="
+        !books.catalog?.pagination.totalItems || searchText.trim() !== (catalogQuery.search ?? '')
+      "
+    />
+  </div>
   <p
     v-if="books.catalog"
     role="status"
@@ -174,7 +188,10 @@ function closeDetail() {
       sortable
     >
       <template #body="{ data }">
-        <RouterLink :to="routeTo.bookDetail(data.id, catalogQuery)">
+        <RouterLink
+          :to="routeTo.bookDetail(data.id, catalogQuery)"
+          @click="detailTrigger = $event.currentTarget"
+        >
           {{ data.title }}
         </RouterLink>
       </template>
@@ -193,11 +210,32 @@ function closeDetail() {
       :header="t('books.publicationYear')"
       sortable
     />
+    <Column style="width: 1%">
+      <template #body="{ data }">
+        <Button
+          as-child
+          variant="text"
+          v-slot="{ class: buttonClass }"
+        >
+          <RouterLink
+            :class="buttonClass"
+            class="detail-button"
+            :to="routeTo.bookDetail(data.id, catalogQuery)"
+            :aria-label="t('books.openDetail', { title: data.title })"
+            @click="detailTrigger = $event.currentTarget"
+          >
+            {{ t('books.detailButton') }}
+            <ChevronRightIcon />
+          </RouterLink>
+        </Button>
+      </template>
+    </Column>
   </DataTable>
   <BookDetailDrawer
-    v-if="route.name === Route.BookDetail"
-    :id="route.params.id"
+    v-if="bookId || books.detail"
+    :id="bookId"
     @close="closeDetail"
+    @closed="finishClosingDetail"
   />
 </template>
 
@@ -210,15 +248,37 @@ label {
   font-weight: var(--library-weight-medium);
 }
 
-#catalog-search {
-  width: min(100%, 28rem);
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--library-space-3);
+  justify-content: space-between;
   margin-bottom: var(--library-space-4);
 }
 
+#catalog-search {
+  width: min(100%, 28rem);
+}
+
+.detail-button {
+  white-space: nowrap;
+  min-height: 44px;
+}
+
 @include breakpoints.breakpoint-down(sm) {
+  .detail-button {
+    padding-inline: var(--library-space-1);
+    gap: var(--library-space-1);
+    font-size: var(--library-font-size-sm);
+  }
+
+  :deep(.p-datatable-column-header-content) {
+    gap: 2px;
+  }
+
   :deep(th),
   :deep(td) {
-    padding-inline: var(--library-space-2);
+    padding-inline: 2px;
     font-size: var(--library-font-size-sm);
   }
 }

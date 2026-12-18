@@ -29,6 +29,13 @@
   },
   "books": {
     "detail": "Detail knihy",
+    "detailButton": "Detail",
+    "openDetail": "Detail knihy {title}",
+    "annotation": "Anotace",
+    "noAnnotation": "Anotace není k dispozici.",
+    "rating": "Hodnocení",
+    "ratingValue": "{value} z 5",
+    "unrated": "Nehodnoceno",
     "notFound": "Kniha nebyla nalezena.",
     "loadError": "Knihu se nepodařilo načíst.",
     "results": "Počet výsledků: {count}",
@@ -44,7 +51,11 @@
     "noMatches": "Hledání neodpovídá žádná kniha.",
     "catalogError": "Katalog se nepodařilo načíst.",
     "firstPage": "Zpět na první stránku",
-    "print": "Vytisknout seznam"
+    "print": "Vytisknout seznam",
+    "printTitle": "Seznam knih",
+    "printSearch": "Hledání: {search}",
+    "printEmpty": "K tisku nejsou žádné knihy.",
+    "printError": "Seznam se nepodařilo připravit k tisku. Zkuste to znovu."
   },
   "auth": {
     "login": "Přihlásit se",

@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–5 dokončeny. Následuje 6.1, doplnění DTO a služby detailu knihy. Lokální seznam knih na 8080 již odpovídá HTTP 200.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Následuje 7.1, ověření kontraktu autentizace. Lokální seznam knih na 8080 již odpovídá HTTP 200.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -318,16 +318,45 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 
 ## Vlna 6 – Detail a tisk · P0
 
-- [ ] 6.1 Přidat schéma detailu a GET /api/books/{id}.
-- [ ] 6.2 Navázat vybranou knihu na ID z routy a načítat ji v BooksStore.
-- [ ] 6.3 Otevírat zprava overlay Drawer bez posunu a nového načtení tabulky.
-- [ ] 6.4 Zobrazit detail, anotaci vždy jako prostý text.
-- [ ] 6.5 Zobrazit číselné hodnocení, půlhvězdy a nehodnocený stav null.
-- [ ] 6.6 Ošetřit 404, změnu ID za běhu, chybu a zrušení požadavku.
-- [ ] 6.7 Ověřit Escape, backdrop, focus, Back/Forward a zavření přímého odkazu do katalogu se stejnou query.
-- [ ] 6.8 Přidat GET /api/books/print se sdíleným filtrem a řazením bez stránkování.
-- [ ] 6.9 Po načtení a vykreslení tisknout přes window.print a tiskové SCSS bez ovládacích prvků.
-- [ ] 6.10 Ověřit vícestránkový výsledek, prázdná data a chybu bez tisku zastaralých dat.
+- [x] 6.1 Přidat schéma detailu a GET /api/books/{id}.
+  - `src/model/dto/book-detail.response.ts` – rozšíření schématu položky seznamu o anotaci a časová razítka. Stávající getBookAsync již používá toto schéma.
+- [x] 6.2 Navázat vybranou knihu na ID z routy a načítat ji v BooksStore.
+  - `src/stores/books.store.ts`, `src/views/BooksView.vue` – z ID v routě načíst a držet celý validovaný detail v BooksStore.
+- [x] 6.3 Otevírat zprava overlay Drawer bez posunu a nového načtení tabulky.
+  - `src/components/BookDetailDrawer.vue`, `src/views/BooksView.vue` – pravý overlay do šířky 980 px. Po dojetí animace uvolnit data a vrátit focus na odkaz nebo nadpis.
+  - `src/views/BooksView.vue`, `src/components/icons/ChevronRightIcon.vue`, `src/i18n/locales/cs.json` – vpravo u každé knihy přibyl odkaz Detail se SVG šipkou. Chrome ověřil otevření Duny a návrat focusu na odkaz.
+- [x] 6.4 Zobrazit detail, anotaci vždy jako prostý text.
+  - `src/components/BookDetailDrawer.vue`, `src/i18n/locales/cs.json`, `README.md` – název, autor, rok a textová anotace se zachováním řádků. Doplněn popis v README.
+- [x] 6.5 Zobrazit číselné hodnocení, půlhvězdy a nehodnocený stav null.
+  - `src/components/BookDetailDrawer.vue`, `src/components/icons/StarIcon.vue`, `src/__tests__/app-root.spec.ts` – SVG komponenta pro celé a poloviční hvězdy, lokalizované číslo a stav bez hodnocení. Testy ověřují i chybějící anotaci a bezpečné vykreslení HTML jako textu.
+  - 18. 12. 2026 – Chrome s reálnou knihou Duna (4,5 z 5), šířky 375/375 a 980/1280 px, pohyb oběma směry, návrat focusu a stejná tabulka bez nového požadavku. Vitest 83/83, build včetně typů, ESLint a Oxlint.
+- [x] 6.6 Ošetřit 404, změnu ID za běhu, chybu a zrušení požadavku.
+  - `src/stores/books.store.ts`, `src/components/BookDetailDrawer.vue` – při zavření ihned zrušit požadavek a ponechat obsah do konce animace. Dokončený požadavek uvolní svůj controller.
+  - `src/__tests__/app-root.spec.ts` – změna ID s opožděnou odpovědí a Escape během načítání. Stávající testy rozlišují neplatné ID, NOT_FOUND a chybu brány s opakováním.
+- [x] 6.7 Ověřit Escape, backdrop, focus, Back/Forward a zavření přímého odkazu do katalogu se stejnou query.
+  - `src/views/BooksView.vue` – zavření se vrací v historii pouze na odpovídající katalog, jinak použije replace. Odkaz pro návrat focusu se zachová i pro Vpřed až do změny dotazu.
+  - 18. 12. 2026 – Chrome s lokálním API, Duna a přímý odkaz na chybějící UUID. Enter, Tab, Shift+Tab, Escape, stisk na pozadí, Zpět a Vpřed, zachování query a focusu. Seznam načten jednou. Vitest 85/85, build včetně typů, ESLint a Oxlint.
+- [x] 6.8 Přidat GET /api/books/print se sdíleným filtrem a řazením bez stránkování.
+  - `src/api/services/books.service.ts`, `src/model/dto/book-list.response.ts`, `src/stores/books.store.ts` – tisk používá schéma položek katalogu a pouze search, sortBy a sortDirection.
+- [x] 6.9 Po načtení a vykreslení tisknout přes window.print a tiskové SCSS bez ovládacích prvků.
+  - `src/components/BookListPrint.vue`, `src/views/BooksView.vue` – tlačítko u hledání, dočasná tabulka, opakování záhlaví, zrušení při změně dotazu a úklid po tisku.
+  - `src/i18n/locales/cs.json`, `README.md` – české zprávy a návod k tisku všech shod.
+- [x] 6.10 Ověřit vícestránkový výsledek, prázdná data a chybu bez tisku zastaralých dat.
+  - `src/__tests__/app-root.spec.ts` – ověření parametrů, pořadí, bezpečného vykreslení, prázdné odpovědi, chyby po úspěchu a změny hledání během požadavku.
+  - 18. 12. 2026 – Chrome s lokálním API a výstupem do dočasného PDF přes Page.printToPDF. Duna z API a 110 řádků přidaných do testovací tabulky, celkem pět stran A4, záhlaví na každé, správné pořadí a žádné ovládací prvky. Ověřen úklid po afterprint. Bez fyzického tisku. Vitest 87/87, build včetně typů, ESLint a Oxlint.
+
+### Souhrn vlny 6 – dokončeno 10/10
+
+- 6.1 Rozšířené schéma detailu a načtení z API.
+- 6.2 Výběr knihy podle ID v URL přes BooksStore.
+- 6.3 Pravý Drawer do 980 px nad zachovaným katalogem.
+- 6.4 Detail s textovou anotací.
+- 6.5 Číselné hodnocení, SVG půlhvězdy a nehodnocený stav.
+- 6.6 Chyby, změna ID a rušení požadavků.
+- 6.7 Klávesnice, focus, historie a přímé odkazy.
+- 6.8 Načtení všech shod pro tisk.
+- 6.9 Tisková tabulka a SCSS.
+- 6.10 Ověření pěti stran, prázdné odpovědi a chyb.
 
 ## Vlna 7 – Autentizace a relace · P0
 

@@ -5,7 +5,7 @@ import { ApiError } from '@/api/api-error.class'
 import { bookDetailSchema, type BookDetail } from '@/model/dto/book-detail.response'
 import { bookIdSchema } from '@/model/dto/book-id.schema'
 import { bookListQuerySchema, type BooksQuery } from '@/model/dto/book-list.request'
-import { bookListSchema, type BookList } from '@/model/dto/book-list.response'
+import { bookListSchema, bookPrintSchema, type BookList } from '@/model/dto/book-list.response'
 
 export async function getBooksAsync(
   api: AnonymousApi,
@@ -14,6 +14,18 @@ export async function getBooksAsync(
 ): Promise<BookList> {
   const params = v.parse(bookListQuerySchema, query)
   return api.getAsync('/api/books', bookListSchema, { ...options, params })
+}
+
+const printQuerySchema = v.pick(bookListQuerySchema, ['search', 'sortBy', 'sortDirection'])
+
+export async function getBooksForPrintAsync(
+  api: AnonymousApi,
+  query: BooksQuery,
+  options?: RequestOptions,
+) {
+  const params = v.parse(printQuerySchema, query)
+  const response = await api.getAsync('/api/books/print', bookPrintSchema, { ...options, params })
+  return response.items
 }
 
 export async function getBookAsync(

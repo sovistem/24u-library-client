@@ -10,8 +10,10 @@ export const bookListItemSchema = v.object({
   rating: v.nullable(v.pipe(v.number(), v.minValue(0.5), v.maxValue(5), v.multipleOf(0.5))),
 })
 
+export const bookPrintSchema = v.object({ items: v.array(bookListItemSchema) })
+
 export const bookListSchema = v.object({
-  items: v.array(bookListItemSchema),
+  ...bookPrintSchema.entries,
   pagination: v.object({
     page: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
     pageSize: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),

@@ -32,6 +32,7 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
   return mount(App, {
     attachTo: document.body,
     global: {
+      stubs: { transition: false },
       directives: { breakpoint: breakpointDirective },
       plugins: [pinia, i18n, router, [PrimeVue, { locale: primeVueLocale }]],
       provide: { [anonymousApiKey]: new AnonymousApi('http://localhost:8080') },
@@ -171,6 +172,10 @@ describe('App', () => {
         router.resolve(routeTo.bookDetail(id, { search: 'Čapek', page: 2 })).href,
       ),
     )
+    const detailButton = wrapper.get('tbody a[aria-label="Detail knihy R.U.R."]')
+    expect(detailButton.text()).toBe('Detail')
+    expect(detailButton.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(detailButton.attributes('href')).toBe(wrapper.get('tbody a').attributes('href'))
     expect(request.mock.lastCall?.[0].params).toMatchObject({
       search: 'Čapek',
       page: 2,
@@ -205,6 +210,86 @@ describe('App', () => {
       }),
     )
     expect(request.mock.calls.filter(([config]) => config.url === '/api/books')).toHaveLength(6)
+    wrapper.unmount()
+  })
+
+  it('prints all matching rows in server order without paging and clears the print view', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(
+      routeTo.books({
+        search: 'Čapek',
+        page: 2,
+        pageSize: 1,
+        sortBy: 'publicationYear',
+        sortDirection: 'desc',
+      }),
+    )
+    const wrapper = mountApp(router)
+    const button = wrapper.get('.print-button')
+    await vi.waitFor(() => expect(button.attributes('disabled')).toBeUndefined())
+    const book = {
+      id: '01936abc-7def-7000-8000-123456789abc',
+      title: '<b>Krakatit</b>',
+      author: { givenNames: 'Karel', familyName: 'Čapek' },
+      publicationYear: 1924,
+      rating: null,
+    }
+    const items = [
+      book,
+      {
+        ...book,
+        id: '01936abc-7def-7000-8000-123456789abd',
+        title: 'R.U.R.',
+        publicationYear: 1920,
+      },
+    ]
+    request.mockResolvedValueOnce({ status: 200, data: { items } })
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    await button.trigger('click')
+    await vi.waitFor(() => expect(print).toHaveBeenCalledOnce())
+    expect(request.mock.lastCall?.[0].url).toBe('/api/books/print')
+    expect(request.mock.lastCall?.[0].params).toEqual({
+      search: 'Čapek',
+      sortBy: 'publicationYear',
+      sortDirection: 'desc',
+    })
+    const titles = document.querySelectorAll('.book-print tbody td:first-child')
+    expect(Array.from(titles, (cell) => cell.textContent)).toEqual(items.map((item) => item.title))
+    expect(document.querySelector('.book-print b')).toBeNull()
+    window.dispatchEvent(new Event('afterprint'))
+    await flushPromises()
+    expect(document.querySelector('.book-print')).toBeNull()
+
+    request.mockResolvedValueOnce({ status: 200, data: { items: [] } })
+    await button.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('K tisku nejsou žádné knihy.'))
+    request.mockRejectedValueOnce(new AxiosError('Offline', 'ERR_NETWORK'))
+    await button.trigger('click')
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain('Seznam se nepodařilo připravit k tisku.'),
+    )
+    expect(print).toHaveBeenCalledOnce()
+    expect(document.querySelector('.book-print')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('cancels print preparation when the search changes', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.books())
+    const wrapper = mountApp(router)
+    const button = wrapper.get('.print-button')
+    await vi.waitFor(() => expect(button.attributes('disabled')).toBeUndefined())
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    request.mockImplementationOnce(async ({ signal }) => {
+      await new Promise<void>((resolve) => signal?.addEventListener?.('abort', () => resolve()))
+      return { status: 200, data: { items: [] } }
+    })
+    await button.trigger('click')
+    const signal = request.mock.lastCall?.[0].signal
+    await wrapper.get('input[type="search"]').setValue('Duna')
+    await flushPromises()
+    expect(signal?.aborted).toBe(true)
+    expect(print).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -488,6 +573,17 @@ describe('App', () => {
 describe('missing pages and books', () => {
   const id = '01936abc-7def-7000-8000-123456789abc'
 
+  const detail = {
+    id,
+    title: 'Duna',
+    author: { givenNames: 'Frank', familyName: 'Herbert' },
+    publicationYear: 1965,
+    annotation: '<b>Arrakis</b>\nPouštní planeta.',
+    rating: 4.5,
+    createdAt: '2026-12-18T10:00:00.123456Z',
+    updatedAt: '2026-12-18T10:00:00.123456Z',
+  }
+
   const dialog = () => document.querySelector('[role="dialog"]')
 
   it('renders an unknown URL outside the catalog without requesting a book', async () => {
@@ -534,8 +630,74 @@ describe('missing pages and books', () => {
         router.resolve(routeTo.books(query)).fullPath,
       ),
     )
-    expect(dialog()).toBeNull()
+    await vi.waitFor(() => expect(dialog()).toBeNull())
     expect(document.activeElement).toBe(wrapper.get('main h1').element)
+    wrapper.unmount()
+  })
+
+  it('keeps the latest detail when an earlier request finishes late', async () => {
+    const nextId = '01936abc-7def-7000-8000-123456789abd'
+    let finishFirstRequest: () => void
+    request.mockImplementation(async ({ url }) => {
+      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === '/api/books') return { status: 200, data: catalog }
+      if (url === '/api/books/' + id) {
+        await new Promise<void>((resolve) => {
+          finishFirstRequest = resolve
+        })
+        return { status: 200, data: detail }
+      }
+      return { status: 200, data: { ...detail, id: nextId, title: 'Hobit' } }
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.bookDetail(id))
+    const wrapper = mountApp(router)
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Načítání…'))
+    const firstSignal = request.mock.lastCall?.[0].signal
+    await router.replace(routeTo.bookDetail(nextId))
+    expect(firstSignal?.aborted).toBe(true)
+    await vi.waitFor(() => expect(dialog()?.querySelector('h2')?.textContent).toBe('Hobit'))
+    finishFirstRequest!()
+    await flushPromises()
+    expect(dialog()?.querySelector('h2')?.textContent).toBe('Hobit')
+    expect(request.mock.calls.filter(([config]) => config.url === '/api/books')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('cancels loading on Escape before the closing animation finishes', async () => {
+    request.mockImplementation(async ({ url, signal }) => {
+      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === '/api/books') return { status: 200, data: catalog }
+      await new Promise<void>((resolve) => signal?.addEventListener?.('abort', () => resolve()))
+      return { status: 200, data: detail }
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.bookDetail(id, { search: 'Duna' }))
+    const wrapper = mountApp(router)
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Načítání…'))
+    const signal = request.mock.lastCall?.[0].signal
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }))
+    await flushPromises()
+    expect(signal?.aborted).toBe(true)
+    expect(router.currentRoute.value.fullPath).toBe(
+      router.resolve(routeTo.books({ search: 'Duna' })).fullPath,
+    )
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(document.activeElement).toBe(wrapper.get('main h1').element)
+    wrapper.unmount()
+  })
+
+  it('shows missing annotation and rating without inventing a zero rating', async () => {
+    request
+      .mockResolvedValueOnce({ status: 200, data: capabilities })
+      .mockResolvedValueOnce({ status: 200, data: catalog })
+      .mockResolvedValueOnce({ status: 200, data: { ...detail, rating: null, annotation: null } })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.bookDetail(id))
+    const wrapper = mountApp(router)
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Nehodnoceno'))
+    expect(dialog()?.textContent).toContain('Anotace není k dispozici.')
+    expect(dialog()?.querySelector('article svg')).toBeNull()
     wrapper.unmount()
   })
 
@@ -544,7 +706,7 @@ describe('missing pages and books', () => {
       .mockResolvedValueOnce({ status: 200, data: capabilities })
       .mockResolvedValueOnce({ status: 200, data: catalog })
       .mockResolvedValueOnce({ status: 404, data: 'Page not found' })
-      .mockResolvedValueOnce({ status: 200, data: { id, title: 'Duna' } })
+      .mockResolvedValueOnce({ status: 200, data: detail })
     const router = createRouter({ history: createMemoryHistory(), routes })
     await router.push(routeTo.bookDetail('print'))
     const wrapper = mountApp(router)
@@ -559,6 +721,14 @@ describe('missing pages and books', () => {
     expect(retryButton?.textContent).toBe('Zkusit znovu')
     retryButton?.click()
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('Duna'))
+    expect(dialog()?.textContent).toContain('Frank Herbert · 1965')
+    expect(dialog()?.textContent).toContain(detail.annotation)
+    expect(dialog()?.querySelector('b')).toBeNull()
+    expect(dialog()?.textContent).toContain('4,5 z 5')
+    expect(
+      dialog()?.querySelectorAll('article svg path:first-child[fill="currentColor"]'),
+    ).toHaveLength(4)
+    expect(dialog()?.querySelectorAll('article svg path:nth-child(2)')).toHaveLength(1)
     wrapper.unmount()
   })
 })

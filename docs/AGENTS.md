@@ -16,6 +16,8 @@ Vue 3 Composition API, TypeScript, Vite, PrimeVue, vlastní SCSS, Vue Router, Pi
 - Responzivita: mobile-first SCSS mapa + CSS variables, jeden ResizeObserver v LayoutStore, v-breakpoint třídy bp-xs až bp-xxl, cleanup subscriptions. CSS pro běžný layout. Viz UX_DESIGN.md.
 - MVP podle [zadání](Zadani_web_fm_ux.pdf) má přednost před P1. CI zachovat. Vitest cílit na vlastní rizikovou logiku (relace, DTO, query, chyby API). UI a více záložek ověřovat ručně. Nezavádět Playwright ani Storybook. Build z lockfile, ověř dostupné skripty; audit bez automatického force fix.
 
+- Vlastní ikony přidávej jako Vue komponenty s inline SVG v `src/components/icons/`. Nepoužívej ikonový font ani třídy PrimeIcons.
+
 ## Workflow a Definition of Done
 1. Zjisti stav, relevantní kontrakt, plán a dotčené soubory. Implementuj pouze zadaný slice, ne celou app.
 2. Průběžně ověř dotčené části. Po funkčním celku spusť lint, typovou kontrolu, build a testy podle dostupných skriptů a projdi relevantní UX scénáře. Uveď skutečné příkazy a výsledky, neověřené označ.

@@ -2,13 +2,15 @@ import { defineStore } from 'pinia'
 import { inject, ref } from 'vue'
 
 import { anonymousApiKey } from '@/api/api'
-import { getBookAsync, getBooksAsync } from '@/api/services/books.service'
+import { getBookAsync, getBooksAsync, getBooksForPrintAsync } from '@/api/services/books.service'
 import { getCapabilitiesAsync } from '@/api/services/capabilities.service'
+import type { BookDetail } from '@/model/dto/book-detail.response'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { BookList } from '@/model/dto/book-list.response'
 import type { Capabilities } from '@/model/dto/capabilities.response'
 
-type BookDetail = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; title: string }
+type BookDetailState =
+  { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; book: BookDetail }
 
 export const useBooksStore = defineStore('books', () => {
   const api = inject(anonymousApiKey)
@@ -19,7 +21,7 @@ export const useBooksStore = defineStore('books', () => {
   const catalog = ref<BookList | null>(null)
   const catalogLoading = ref(false)
   const catalogFailed = ref(false)
-  const detail = ref<BookDetail | null>(null)
+  const detail = ref<BookDetailState | null>(null)
   let catalogRequest: AbortController | undefined
   let detailRequest: AbortController | undefined
 
@@ -60,23 +62,32 @@ export const useBooksStore = defineStore('books', () => {
     }
   }
 
-  function clearDetail() {
+  const loadPrintBooksAsync = (query: BooksQuery, signal: AbortSignal) =>
+    getBooksForPrintAsync(api, query, { signal })
+
+  function cancelDetailRequest() {
     detailRequest?.abort()
     detailRequest = undefined
+  }
+
+  function clearDetail() {
+    cancelDetailRequest()
     detail.value = null
   }
 
   const loadDetailAsync = async (id: string) => {
-    clearDetail()
+    cancelDetailRequest()
     detailRequest = new AbortController()
     const { signal } = detailRequest
     detail.value = { status: 'loading' }
     try {
       const book = await getBookAsync(api, id, { signal })
       if (signal.aborted) return
-      detail.value = book ? { status: 'ready', title: book.title } : { status: 'missing' }
+      detail.value = book ? { status: 'ready', book } : { status: 'missing' }
     } catch {
       if (!signal.aborted) detail.value = { status: 'error' }
+    } finally {
+      if (!signal.aborted) detailRequest = undefined
     }
   }
 
@@ -88,9 +99,11 @@ export const useBooksStore = defineStore('books', () => {
     catalogLoading,
     catalogFailed,
     loadCatalogAsync,
+    loadPrintBooksAsync,
     cancelCatalogRequest,
     detail,
     loadDetailAsync,
+    cancelDetailRequest,
     clearDetail,
   }
 })

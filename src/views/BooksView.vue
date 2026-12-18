@@ -9,6 +9,9 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, stringifyQuery, useRoute, useRouter } from 'vue-router'
 
 import BookListPrint from '@/components/BookListPrint.vue'
+import { useNotification } from '@/composables/notification.composable'
+import type { BookDetail } from '@/model/dto/book-detail.response'
+import { useAuthStore } from '@/stores/auth.store'
 import ChevronRightIcon from '@/components/icons/ChevronRightIcon.vue'
 import { normalizeBooksQuery } from '@/helpers/books-query.helper'
 import { bookListQuerySchema } from '@/model/dto/book-list.request'
@@ -21,6 +24,47 @@ const books = useBooksStore()
 const route = useRoute()
 const router = useRouter()
 const BookDetailDrawer = defineAsyncComponent(() => import('@/components/BookDetailDrawer.vue'))
+const BookCreateDrawer = defineAsyncComponent(() => import('@/components/BookCreateDrawer.vue'))
+const BookImportDialog = defineAsyncComponent(() => import('@/components/BookImportDialog.vue'))
+const auth = useAuthStore()
+const notification = useNotification()
+const createOpen = ref(false)
+const importOpen = ref(false)
+const adminActions = useTemplateRef('adminActions')
+
+function reloadCatalog() {
+  void books.loadCatalogAsync(catalogQuery.value)
+}
+
+function bookCreated(book: BookDetail) {
+  notification.showSuccess(t('bookForm.created', { title: book.title }))
+  reloadCatalog()
+}
+
+// After a delete the current page may be empty; move to the last page that still has books.
+async function reloadAfterDeleteAsync() {
+  closeDetail()
+  await books.loadCatalogAsync(catalogQuery.value)
+  const pagination = books.catalog?.pagination
+  if (pagination && books.catalog?.items.length === 0 && pagination.page > 1) {
+    const page = Math.max(pagination.totalPages, 1)
+    void router.replace(routeTo.books({ ...catalogQuery.value, page }))
+  }
+}
+
+function returnFocusToActions() {
+  adminActions.value?.querySelector<HTMLElement>('button')?.focus()
+}
+
+function closeCreate() {
+  createOpen.value = false
+  returnFocusToActions()
+}
+
+function closeImport() {
+  importOpen.value = false
+  returnFocusToActions()
+}
 
 const capabilitiesRequest = new AbortController()
 void books.loadCapabilitiesAsync(capabilitiesRequest.signal)
@@ -129,6 +173,24 @@ function closeDetail() {
       maxlength="255"
       @update:model-value="scheduleSearch"
     />
+    <div
+      v-if="auth.verifiedUser"
+      ref="adminActions"
+      class="admin-actions"
+    >
+      <Button
+        :label="t('bookForm.add')"
+        aria-haspopup="dialog"
+        @click="createOpen = true"
+      />
+      <Button
+        :label="t('bookImport.open')"
+        severity="secondary"
+        variant="outlined"
+        aria-haspopup="dialog"
+        @click="importOpen = true"
+      />
+    </div>
     <BookListPrint
       :query="catalogQuery"
       :disabled="
@@ -231,10 +293,22 @@ function closeDetail() {
       </template>
     </Column>
   </DataTable>
+  <BookCreateDrawer
+    v-if="createOpen"
+    @created="bookCreated"
+    @closed="closeCreate"
+  />
+  <BookImportDialog
+    v-if="importOpen"
+    @imported="reloadCatalog"
+    @closed="closeImport"
+  />
   <BookDetailDrawer
     v-if="bookId || books.detail"
     :id="bookId"
     @close="closeDetail"
+    @changed="reloadCatalog"
+    @deleted="reloadAfterDeleteAsync"
     @closed="finishClosingDetail"
   />
 </template>
@@ -254,6 +328,13 @@ label {
   gap: var(--library-space-3);
   justify-content: space-between;
   margin-bottom: var(--library-space-4);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--library-space-2);
+  margin-left: auto;
 }
 
 #catalog-search {

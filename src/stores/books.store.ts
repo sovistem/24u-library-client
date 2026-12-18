@@ -2,12 +2,22 @@ import { defineStore } from 'pinia'
 import { inject, ref } from 'vue'
 
 import { anonymousApiKey } from '@/api/api'
-import { getBookAsync, getBooksAsync, getBooksForPrintAsync } from '@/api/services/books.service'
+import {
+  createBookAsync as requestCreateBookAsync,
+  deleteBookAsync as requestDeleteBookAsync,
+  getBookAsync,
+  getBooksAsync,
+  getBooksForPrintAsync,
+  importBooksAsync as requestImportBooksAsync,
+  updateBookAsync as requestUpdateBookAsync,
+} from '@/api/services/books.service'
 import { getCapabilitiesAsync } from '@/api/services/capabilities.service'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { BookList } from '@/model/dto/book-list.response'
 import type { Capabilities } from '@/model/dto/capabilities.response'
+import type { BookWriteRequest } from '@/model/dto/book-write.request'
+import { useAuthStore } from '@/stores/auth.store'
 
 type BookDetailState =
   { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; book: BookDetail }
@@ -16,6 +26,7 @@ export const useBooksStore = defineStore('books', () => {
   const api = inject(anonymousApiKey)
   if (!api) throw new Error('Missing anonymous API')
 
+  const auth = useAuthStore()
   const capabilities = ref<Capabilities | null>(null)
   const capabilitiesFailed = ref(false)
   const catalog = ref<BookList | null>(null)
@@ -91,7 +102,33 @@ export const useBooksStore = defineStore('books', () => {
     }
   }
 
+  // Writes go through the auth store so a rejected token gets one safe refresh and repeat.
+  const createBookAsync = (book: BookWriteRequest) =>
+    auth.runAuthenticatedAsync((authenticatedApi) => requestCreateBookAsync(authenticatedApi, book))
+
+  const updateBookAsync = async (id: string, book: BookWriteRequest) => {
+    const updated = await auth.runAuthenticatedAsync((authenticatedApi) =>
+      requestUpdateBookAsync(authenticatedApi, id, book),
+    )
+    if (detail.value?.status === 'ready' && detail.value.book.id === id) {
+      detail.value = { status: 'ready', book: updated }
+    }
+    return updated
+  }
+
+  const deleteBookAsync = (id: string) =>
+    auth.runAuthenticatedAsync((authenticatedApi) => requestDeleteBookAsync(authenticatedApi, id))
+
+  const importBooksAsync = (file: Blob) =>
+    auth.runAuthenticatedAsync((authenticatedApi) =>
+      requestImportBooksAsync(authenticatedApi, file),
+    )
+
   return {
+    createBookAsync,
+    updateBookAsync,
+    deleteBookAsync,
+    importBooksAsync,
     capabilities,
     capabilitiesFailed,
     loadCapabilitiesAsync,

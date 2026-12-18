@@ -13,10 +13,13 @@ export type RequestOptions = {
 
 type GetOptions = RequestOptions & { params?: Record<string, string | number> }
 type AuthPostOptions = RequestOptions & { body?: unknown }
+type WriteOptions = RequestOptions & { body?: unknown }
+type ProtectedWritePath = '/api/books' | '/api/books/import' | `/api/books/${string}`
 const authPostPaths = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'] as const
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
-const bookIdPath = /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const bookIdPath =
+  /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 // Protected endpoints per API_DESIGN.md; public reads never carry the access token.
 export function acceptsBearer(method: HttpMethod, path: string): boolean {
@@ -59,19 +62,23 @@ export class Api {
     return this.requestAsync('GET', path, schema, options)
   }
 
-  postAuthAsync<Output>(
+  async postAuthAsync<Output>(
     path: (typeof authPostPaths)[number],
     schema: v.GenericSchema<unknown, Output>,
     options: AuthPostOptions = {},
   ) {
+    if (!authPostPaths.some((allowed) => allowed === path)) {
+      throw new Error('Invalid authentication endpoint')
+    }
     return this.requestAsync('POST', path, schema, options)
   }
 
-  private async requestAsync<Output>(
-    method: 'GET' | 'POST',
+  protected async requestAsync<Output>(
+    method: HttpMethod,
     path: string,
     schema: v.GenericSchema<unknown, Output>,
-    options: GetOptions & AuthPostOptions,
+    options: GetOptions & WriteOptions,
+    expectedStatus?: number,
   ): Promise<Output> {
     const target = new URL(path, this.apiOrigin)
     if (!path.startsWith('/api/') || target.origin !== this.apiOrigin || target.pathname !== path) {
@@ -79,10 +86,14 @@ export class Api {
     }
 
     const isAuthPost = method === 'POST' && authPostPaths.some((allowed) => allowed === path)
-    if (method === 'POST' && !isAuthPost) throw new Error('Invalid authentication endpoint')
+    const authorization = this.authorization
+    // Book writes exist only as Bearer requests; anonymous clients cannot reach them at all.
+    const isProtectedWrite = method !== 'GET' && !isAuthPost && acceptsBearer(method, path)
+    if (method !== 'GET' && !isAuthPost && !(isProtectedWrite && authorization)) {
+      throw new Error('Invalid write endpoint')
+    }
     const headers: Record<string, string> = {}
     if (isAuthPost) headers['X-CSRF-Protection'] = '1'
-    const authorization = this.authorization
     if (authorization && acceptsBearer(method, path)) headers.Authorization = authorization
 
     const response = await this.client
@@ -92,7 +103,7 @@ export class Api {
         headers,
         withCredentials: isAuthPost,
         params: options.params,
-        data: path === '/api/auth/login' ? options.body : undefined,
+        data: path === '/api/auth/login' || isProtectedWrite ? options.body : undefined,
         signal: options.signal,
         timeout: options.timeout,
       })
@@ -106,7 +117,7 @@ export class Api {
       })
 
     const { status, data } = response
-    const expectedStatus = path === '/api/auth/logout' ? 204 : 200
+    expectedStatus ??= path === '/api/auth/logout' ? 204 : 200
     if (status !== expectedStatus) throw ApiError.fromResponse(status, data)
 
     const result = v.safeParse(schema, status === 204 ? undefined : data)
@@ -128,6 +139,26 @@ export class AuthenticatedApi extends Api {
     super(apiOrigin)
     if (!v.is(accessTokenSchema, accessToken)) throw new Error('Invalid access token')
     this.#accessToken = accessToken
+  }
+
+  postAsync<Output>(
+    path: ProtectedWritePath,
+    schema: v.GenericSchema<unknown, Output>,
+    options: WriteOptions & { expectedStatus: 200 | 201 },
+  ) {
+    return this.requestAsync('POST', path, schema, options, options.expectedStatus)
+  }
+
+  putAsync<Output>(
+    path: ProtectedWritePath,
+    schema: v.GenericSchema<unknown, Output>,
+    options: WriteOptions,
+  ) {
+    return this.requestAsync('PUT', path, schema, options, 200)
+  }
+
+  deleteAsync(path: ProtectedWritePath, options: RequestOptions = {}) {
+    return this.requestAsync('DELETE', path, v.void(), options, 204)
   }
 }
 

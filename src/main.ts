@@ -1,4 +1,5 @@
 import PrimeVue from 'primevue/config'
+import ConfirmationService from 'primevue/confirmationservice'
 import ToastService from 'primevue/toastservice'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -24,6 +25,7 @@ if (config.valid) {
     theme: { preset: libraryPreset, options: { darkModeSelector: false } },
   })
   app.use(ToastService)
+  app.use(ConfirmationService)
   const pinia = createPinia()
   app.use(pinia)
   void useAuthStore(pinia).initializeAsync()

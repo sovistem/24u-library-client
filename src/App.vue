@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from 'primevue/confirmdialog'
 import Toast from 'primevue/toast'
 import { useI18n } from 'vue-i18n'
 
@@ -14,6 +15,10 @@ document.title = t('app.title')
     position="top-center"
     :close-button-props="{ title: t('common.close'), autofocus: false }"
     style="max-width: calc(100vw - 2rem)"
+  />
+  <ConfirmDialog
+    :draggable="false"
+    style="width: min(28rem, calc(100vw - 2rem))"
   />
   <AppLayout />
 </template>

@@ -1,12 +1,22 @@
 <script setup lang="ts">
-import { defineAsyncComponent, computed, nextTick, ref, onMounted, onUnmounted, useTemplateRef } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import {
+  defineAsyncComponent,
+  computed,
+  nextTick,
+  ref,
+  onMounted,
+  onUnmounted,
+  useTemplateRef,
+} from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Avatar from 'primevue/avatar'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 
+import { useConfirmation } from '@/composables/confirmation.composable'
 import { useNotification } from '@/composables/notification.composable'
+import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable'
 
 import { useAuthStore } from '@/stores/auth.store'
 import { routeTo } from '@/helpers/route-target.helper'
@@ -62,10 +72,32 @@ function closeLogin() {
   account.value?.focus()
 }
 
+const confirm = useConfirmation()
+// Unsaved admin input is guarded only while signed in; logout always wins and drops it.
+const guarded = () => Boolean(auth.verifiedUser) && hasUnsavedChanges()
+const removeGuard = useRouter().beforeEach(() => {
+  if (!guarded()) return true
+  return confirm({
+    header: t('bookForm.discardTitle'),
+    message: t('bookForm.discardMessage'),
+    acceptLabel: t('bookForm.discard'),
+    rejectLabel: t('bookForm.keepEditing'),
+    danger: true,
+  })
+})
+const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (guarded()) event.preventDefault()
+}
+
 onMounted(() => {
   if (root.value) layout.observe(root.value)
+  window.addEventListener('beforeunload', warnBeforeUnload)
 })
-onUnmounted(layout.disconnect)
+onUnmounted(() => {
+  layout.disconnect()
+  removeGuard()
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+})
 </script>
 
 <template>

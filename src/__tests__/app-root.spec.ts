@@ -2,6 +2,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import PrimeVue from 'primevue/config'
+import ConfirmationService from 'primevue/confirmationservice'
 import ToastService from 'primevue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -37,7 +38,14 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
     global: {
       stubs: { transition: false },
       directives: { breakpoint: breakpointDirective },
-      plugins: [pinia, i18n, router, [PrimeVue, { locale: primeVueLocale }], ToastService],
+      plugins: [
+        pinia,
+        i18n,
+        router,
+        [PrimeVue, { locale: primeVueLocale }],
+        ToastService,
+        ConfirmationService,
+      ],
       provide: { [anonymousApiKey]: new AnonymousApi('http://localhost:8080') },
     },
   })
@@ -120,6 +128,44 @@ describe('App', () => {
       expect(wrapper.get('.account-button').attributes('disabled')).toBeUndefined()
     } finally {
       clearAccessToken()
+      wrapper.unmount()
+    }
+  })
+
+  it('shows catalog admin actions only for a verified user and hides them on logout', async () => {
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.books())
+    const wrapper = mountApp(router, pinia)
+    try {
+      await flushPromises()
+      expect(wrapper.find('.admin-actions').exists()).toBe(false)
+      const auth = useAuthStore(pinia)
+      request
+        .mockResolvedValueOnce({
+          status: 200,
+          data: { accessToken: 'a'.repeat(64), expiresIn: 900 },
+        })
+        .mockResolvedValueOnce({
+          status: 200,
+          data: {
+            id: '01936abc-7def-7000-8000-123456789abc',
+            username: 'admin',
+            givenNames: 'Jan',
+            familyName: 'Novák',
+          },
+        })
+      await auth.loginAsync(() => ({ username: 'admin', password: 'example' }))
+      await flushPromises()
+      expect(wrapper.get('.admin-actions').text()).toContain('Přidat knihu')
+      expect(wrapper.text()).toContain('Počet výsledků: 3')
+
+      request.mockResolvedValueOnce({ status: 204, data: '' })
+      await auth.logoutAsync()
+      await flushPromises()
+      expect(wrapper.find('.admin-actions').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Počet výsledků: 3')
+    } finally {
       wrapper.unmount()
     }
   })
@@ -557,7 +603,9 @@ describe('App', () => {
       await router.push(routeTo.dashboard())
       const wrapper = mountApp(router)
       await vi.waitFor(() =>
-        expect(wrapper.get('.card-books .p-card-content').text()).toContain('Počet knih se nepodařilo načíst.'),
+        expect(wrapper.get('.card-books .p-card-content').text()).toContain(
+          'Počet knih se nepodařilo načíst.',
+        ),
       )
       expect(wrapper.get('main a').attributes('href')).toBe('/books')
       await wrapper.get('.card-books button').trigger('click')

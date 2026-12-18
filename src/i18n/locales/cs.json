@@ -70,5 +70,80 @@
     "loggedOut": "Byli jste odhlášeni.",
     "logoutConflict": "Odhlášení se nezdařilo, protože prohlížeč drží jinou relaci. Zůstáváte přihlášeni, obnovte stránku a zkuste to znovu.",
     "logoutUnconfirmed": "Odhlášení v tomto prohlížeči proběhlo, ale server ho nepotvrdil. Relace může vypršet až později."
+  },
+  "bookForm": {
+    "add": "Přidat knihu",
+    "create": "Přidat",
+    "createTitle": "Nová kniha",
+    "edit": "Upravit knihu",
+    "editTitle": "Úprava knihy",
+    "givenNames": "Jméno autora",
+    "familyName": "Příjmení autora",
+    "created": "Kniha {title} byla přidána.",
+    "updated": "Změny byly uloženy.",
+    "duplicate": "Kniha se stejným názvem, autorem a rokem vydání už v katalogu je.",
+    "saveFailed": "Knihu se nepodařilo uložit. Zkuste to znovu.",
+    "outcomeUnknown": "Server neodpověděl, uložení se nepodařilo ověřit. Před dalším pokusem zkontrolujte katalog.",
+    "notFound": "Kniha už v katalogu není.",
+    "sessionExpired": "Přihlášení vypršelo. Přihlaste se znovu.",
+    "discardTitle": "Neuložené změny",
+    "discardMessage": "Formulář obsahuje neuložené změny. Opravdu je chcete zahodit?",
+    "discard": "Zahodit změny",
+    "keepEditing": "Pokračovat v úpravách",
+    "errors": {
+      "title": "Zadejte název o délce nejvýše 255 znaků.",
+      "givenNames": "Jméno autora může mít nejvýše 255 znaků.",
+      "familyName": "Zadejte příjmení autora o délce nejvýše 255 znaků.",
+      "publicationYear": "Zadejte celý rok od 1 do aktuálního roku.",
+      "rating": "Vyberte hodnocení od 0,5 do 5 po půlbodech, nebo bez hodnocení.",
+      "annotation": "Anotace může mít nejvýše 10 000 znaků.",
+      "duplicate": "Tato kniha už v katalogu existuje."
+    }
+  },
+  "bookDelete": {
+    "action": "Smazat knihu",
+    "title": "Smazat knihu",
+    "message": "Opravdu chcete trvale smazat knihu {title}?",
+    "confirm": "Smazat",
+    "done": "Kniha {title} byla smazána.",
+    "alreadyGone": "Kniha už byla smazána.",
+    "failed": "Knihu se nepodařilo smazat. Zkuste to znovu.",
+    "outcomeUnknown": "Server neodpověděl, smazání se nepodařilo ověřit. Obnovte katalog a zkontrolujte výsledek."
+  },
+  "bookImport": {
+    "open": "Importovat",
+    "title": "Import knih",
+    "file": "Soubor books.json",
+    "submit": "Importovat",
+    "limits": "Nejvýše {size} a {count} knih v jednom souboru.",
+    "limitsUnavailable": "Limity importu se nepodařilo načíst, soubor ověří server.",
+    "resultTitle": "Výsledek importu",
+    "total": "Celkem položek",
+    "imported": "Importováno",
+    "duplicates": "Duplicitní",
+    "invalid": "Neplatné",
+    "invalidDetails": "Neplatné položky",
+    "itemNumber": "Položka {number}",
+    "item": "Položka",
+    "codes": {
+      "REQUIRED": "chybí povinná hodnota",
+      "INVALID_TYPE": "nesprávný typ hodnoty",
+      "TOO_LONG": "příliš dlouhá hodnota",
+      "OUT_OF_RANGE": "hodnota mimo povolený rozsah",
+      "INVALID_STEP": "hodnocení musí být po půlbodech",
+      "UNKNOWN_FIELD": "neznámé pole",
+      "other": "neplatná hodnota"
+    },
+    "errors": {
+      "empty": "Soubor je prázdný.",
+      "tooLarge": "Soubor je větší, než povoluje limit importu.",
+      "invalidJson": "Soubor neobsahuje platný JSON.",
+      "invalidEnvelope": "Soubor musí obsahovat schemaVersion a pole books.",
+      "unsupportedVersion": "Podporována je pouze verze schématu 1.",
+      "tooManyItems": "Soubor obsahuje více knih, než povoluje limit importu.",
+      "busy": "Server je právě vytížený a nic neuložil. Zkuste import za chvíli znovu.",
+      "outcomeUnknown": "Server neodpověděl. Import můžete bezpečně zopakovat, již uložené knihy se započtou jako duplicitní.",
+      "failed": "Import se nepodařil. Zkuste to znovu."
+    }
   }
 }

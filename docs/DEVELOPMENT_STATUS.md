@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Následuje vlna 8, správa knih a import. Lokální seznam knih na 8080 již odpovídá HTTP 200.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Vlna 8 implementována, zbývají ruční ověření 8.13, 8.19 a 8.20 s živým API. Následuje vlna 9. Lokální seznam knih na 8080 již odpovídá HTTP 200.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -447,26 +447,71 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 
 ## Vlna 8 – Správa knih a import · 8.1–8.13 P0, 8.14–8.20 P1
 
-- [ ] 8.1 Zobrazit admin akce podle ověřené identity.
-- [ ] 8.2 Definovat schémata vytvoření a aktualizace podle serveru.
-- [ ] 8.3 Sdílený BookForm s LocalData, inicializace prázdného i existujícího záznamu.
-- [ ] 8.4 Validovat vstup, ošetřit volitelná pole, rating null či 0,5–5 po půlbodech, přeložit chyby.
-- [ ] 8.5 Odeslat validovaný výstup přes POST /api/books, blokovat dvojí submit.
-- [ ] 8.6 Mapovat duplicitu a serverové chyby na pole, zachovat rozepsaná data.
-- [ ] 8.7 Obnovit katalog bez ztráty filtru, chránit neuložené změny při zavření i navigaci. Logout má přednost.
-- [ ] 8.8 Import Dialog s výběrem books.json.
-- [ ] 8.9 Zobrazit limity z capabilities a zkontrolovat soubor.
-- [ ] 8.10 Odeslat FormData přes POST /api/books/import podle D-37.
-- [ ] 8.11 Zobrazit počty importovaných, duplicitních a neplatných knih.
-- [ ] 8.12 Vypsat důvody chybných záznamů s pořadím od jedné.
-- [ ] 8.13 Ověřit smíšený import a obnovení katalogu a statistik.
-- [ ] 8.14 Přepnout detail ikonou tužky na editaci bez změny URL.
-- [ ] 8.15 Naplnit BookForm kopií dat, podporovat zrušení změn.
-- [ ] 8.16 Uložit přes PUT /api/books/{id} a obnovit detail.
-- [ ] 8.17 Potvrdit smazání přes ConfirmDialog.
-- [ ] 8.18 Provést DELETE /api/books/{id} a zpracovat 204.
-- [ ] 8.19 Zavřít smazaný detail, upravit prázdnou poslední stránku, obnovit data a statistiky.
+- [x] 8.1 Zobrazit admin akce podle ověřené identity.
+  - `src/views/BooksView.vue` – tlačítka Přidat knihu a Importovat jen pro verifiedUser, po logoutu zmizí a katalog zůstane. Test v `src/__tests__/app-root.spec.ts`.
+- [x] 8.2 Definovat schémata vytvoření a aktualizace podle serveru.
+  - `src/model/dto/book-write.request.ts`, `src/model/dto/book-import.response.ts` – BookWrite podle §6.1: limit 255 znaků před normalizací mezer, neprázdný název a příjmení, rok 1 až aktuální rok UTC, anotace do 10 000 znaků s prázdnou hodnotou jako null, hodnocení null nebo 0,5–5 po půlbodech. Souhrn importu kontroluje součet počtů.
+  - `src/api/api.ts`, `src/api/services/books.service.ts` – AuthenticatedApi má postAsync, putAsync a deleteAsync s očekávaným stavem 201, 200 a 204, jen pro chráněné cesty z 7.8. AnonymousApi zápis neodešle, postAuthAsync přijme jen auth cesty. Služby create, update, delete a import (multipart pole file), neplatné ID se odmítne lokálně.
+- [x] 8.3 Sdílený BookForm s LocalData, inicializace prázdného i existujícího záznamu.
+  - `src/model/localData/book-form.data.ts`, `src/components/BookForm.vue` – sdílený formulář pro přidání i úpravu, LocalData z prázdného nebo kopie detailu, sledování neuložených změn.
+- [x] 8.4 Validovat vstup, ošetřit volitelná pole, rating null či 0,5–5 po půlbodech, přeložit chyby.
+  - Chyby z Valibot podle celé cesty polí (včetně author.*) přes FormField, všechny najednou, fokus na první chybné pole. Hodnocení výběrem po půlbodech včetně Nehodnoceno.
+- [x] 8.5 Odeslat validovaný výstup přes POST /api/books, blokovat dvojí submit.
+  - `src/stores/books.store.ts`, `src/components/BookCreateDrawer.vue` – zápisy přes auth.runAuthenticatedAsync, dvojí submit blokován, POST se po timeoutu neopakuje.
+- [x] 8.6 Mapovat duplicitu a serverové chyby na pole, zachovat rozepsaná data.
+  - 409 DUPLICATE_BOOK u názvu i nad formulářem, 422 podle cest polí, 404, 401 a timeout s upozorněním na neznámý výsledek. Hodnoty zůstanou zachované.
+- [x] 8.7 Obnovit katalog bez ztráty filtru, chránit neuložené změny při zavření i navigaci. Logout má přednost.
+  - Po přidání Toast a znovunačtení katalogu se stejným query. `src/composables/unsaved-changes.composable.ts`, `src/composables/confirmation.composable.ts`, `src/layouts/AppLayout.vue`, `src/App.vue`, `src/main.ts` – ConfirmDialog při zavření s neuloženými změnami, router guard a beforeunload. Logout formulář zavře bez dotazu.
+- [x] 8.8 Import Dialog s výběrem books.json.
+  - `src/components/BookImportDialog.vue` – dialog s výběrem souboru .json, fokus, Esc a zavření mimo běžící import.
+- [x] 8.9 Zobrazit limity z capabilities a zkontrolovat soubor.
+  - Limity z capabilities u pole souboru. Lokální kontrola prázdného souboru, velikosti, JSON, obálky, verze a počtu položek, jen jako pomoc; rozhoduje server.
+- [x] 8.10 Odeslat FormData přes POST /api/books/import podle D-37.
+  - FormData s polem file přes POST /api/books/import s Bearerem. 400, 413, 422, 503 a timeout mají vlastní zprávy, opakování jen ručně.
+- [x] 8.11 Zobrazit počty importovaných, duplicitních a neplatných knih.
+  - Souhrn celkem, importováno, duplicitní a neplatné.
+- [x] 8.12 Vypsat důvody chybných záznamů s pořadím od jedné.
+  - Neplatné položky jako Položka {index + 1} s přeloženými poli a kódy chyb.
+- [~] 8.13 Ověřit smíšený import a obnovení katalogu a statistik.
+  - `src/__tests__/book-admin-ui.spec.ts` – smíšený import s mockovaným API, lokální odmítnutí, 503 a timeout. Po importu s novými knihami se katalog načte znovu, statistiky dashboardu se obnovují při návratu (vlna 4). Ruční import s živým API zbývá.
+- [x] 8.14 Přepnout detail ikonou tužky na editaci bez změny URL.
+  - `src/components/BookDetailDrawer.vue`, `src/components/icons/{PencilIcon,TrashIcon}.vue` – ikony v hlavičce Draweru jen pro přihlášeného, přepnutí na BookForm bez změny URL.
+- [x] 8.15 Naplnit BookForm kopií dat, podporovat zrušení změn.
+  - Formulář dostane kopii detailu. Zrušení i zavření Draweru se ptá jen při neuložených změnách. Logout vrátí veřejný detail.
+- [x] 8.16 Uložit přes PUT /api/books/{id} a obnovit detail.
+  - PUT přes store aktualizuje detail na odpověď serveru, Toast a znovunačtení katalogu.
+- [x] 8.17 Potvrdit smazání přes ConfirmDialog.
+  - ConfirmDialog s názvem knihy, výchozí fokus na Zrušit.
+- [x] 8.18 Provést DELETE /api/books/{id} a zpracovat 204.
+  - DELETE s 204, opakované 404 jako již smazáno, timeout s upozorněním na neověřený výsledek.
+- [~] 8.19 Zavřít smazaný detail, upravit prázdnou poslední stránku, obnovit data a statistiky.
+  - `src/views/BooksView.vue` – zavření detailu, znovunačtení katalogu a při prázdné stránce přechod na poslední existující. Statistiky při návratu na dashboard. Automatický test chybí, ověřit ručně.
 - [ ] 8.20 Ověřit celé workflow včetně expirace během práce.
+  - Otevřené – ruční průchod s živým API: přidání, duplicita, import books.json, úprava, smazání poslední knihy na stránce a vypršení relace během úprav.
+  - 18. 12. 2026 – pro 8.1–8.19 Vitest 198/198 s mockovaným API, vue-tsc, build, ESLint a Oxlint prošly. Bez živého API a ruční kontroly v prohlížeči.
+
+### Souhrn vlny 8 – dokončeno 17/20
+
+- 8.1 Admin akce jen pro ověřeného uživatele.
+- 8.2 BookWrite a souhrn importu podle serveru, chráněné zápisové metody API.
+- 8.3 Sdílený BookForm s LocalData.
+- 8.4 Lokální validace s přeloženými chybami u polí.
+- 8.5 POST /api/books bez dvojího odeslání.
+- 8.6 Duplicita a serverové chyby u polí, data zachována.
+- 8.7 Znovunačtení katalogu a ochrana neuložených změn, logout má přednost.
+- 8.8 Import Dialog.
+- 8.9 Limity z capabilities a lokální kontrola souboru.
+- 8.10 Odeslání FormData.
+- 8.11 Souhrnné počty.
+- 8.12 Důvody chyb číslované od jedné.
+- 8.13 Částečně – ověřeno s mockovaným API, živý import zbývá.
+- 8.14 Editace z ikony tužky bez změny URL.
+- 8.15 Kopie dat a zrušení změn.
+- 8.16 PUT a obnovení detailu.
+- 8.17 Potvrzení smazání.
+- 8.18 DELETE s 204 i 404.
+- 8.19 Částečně – úprava prázdné stránky bez automatického testu.
+- 8.20 Nedokončeno – ruční průchod s živým API.
 
 ## Vlna 9 – Optimalizace a společný balíček · P0/P1
 

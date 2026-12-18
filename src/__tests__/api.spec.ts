@@ -89,6 +89,7 @@ describe('Bearer allowlist', () => {
 
   it.each([
     ['GET', '/api/auth/me'],
+    ['GET', '/api/books/export'],
     ['POST', '/api/auth/logout'],
     ['POST', '/api/books'],
     ['POST', '/api/books/import'],

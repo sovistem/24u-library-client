@@ -77,6 +77,16 @@ export function deleteBookAsync(
   return api.deleteAsync(`/api/books/${id}`, options)
 }
 
+// Same filter and order as print; the server refuses results above the import limits (D-37).
+export function exportBooksAsync(
+  api: AuthenticatedApi,
+  query: BooksQuery,
+  options?: RequestOptions,
+): Promise<Blob> {
+  const params = v.parse(printQuerySchema, query)
+  return api.downloadAsync('/api/books/export', { ...options, params })
+}
+
 export function importBooksAsync(
   api: AuthenticatedApi,
   file: Blob,

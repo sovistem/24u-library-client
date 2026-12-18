@@ -11,7 +11,11 @@ export type RequestOptions = {
   timeout?: number
 }
 
-type GetOptions = RequestOptions & { params?: Record<string, string | number> }
+type GetOptions = RequestOptions & {
+  params?: Record<string, string | number>
+  // File downloads arrive as a Blob; Problem Details errors are decoded from it.
+  responseType?: 'blob'
+}
 type AuthPostOptions = RequestOptions & { body?: unknown }
 type WriteOptions = RequestOptions & { body?: unknown }
 type ProtectedWritePath = '/api/books' | '/api/books/import' | `/api/books/${string}`
@@ -25,7 +29,7 @@ const bookIdPath =
 export function acceptsBearer(method: HttpMethod, path: string): boolean {
   switch (method) {
     case 'GET':
-      return path === '/api/auth/me'
+      return path === '/api/auth/me' || path === '/api/books/export'
     case 'POST':
       return ['/api/auth/logout', '/api/books', '/api/books/import'].includes(path)
     case 'PUT':
@@ -106,6 +110,7 @@ export class Api {
         data: path === '/api/auth/login' || isProtectedWrite ? options.body : undefined,
         signal: options.signal,
         timeout: options.timeout,
+        responseType: options.responseType ?? 'json',
       })
       .catch((error: unknown) => {
         if (axios.isCancel(error)) throw new ApiError('cancelled')
@@ -118,11 +123,20 @@ export class Api {
 
     const { status, data } = response
     expectedStatus ??= path === '/api/auth/logout' ? 204 : 200
-    if (status !== expectedStatus) throw ApiError.fromResponse(status, data)
+    if (status !== expectedStatus) throw ApiError.fromResponse(status, await decodeErrorBody(data))
 
     const result = v.safeParse(schema, status === 204 ? undefined : data)
     if (!result.success) throw new ApiError('invalidResponse', status)
     return result.output
+  }
+}
+
+async function decodeErrorBody(data: unknown) {
+  if (!(data instanceof Blob)) return data
+  try {
+    return JSON.parse(await data.text()) as unknown
+  } catch {
+    return undefined
   }
 }
 
@@ -155,6 +169,10 @@ export class AuthenticatedApi extends Api {
     options: WriteOptions,
   ) {
     return this.requestAsync('PUT', path, schema, options, 200)
+  }
+
+  downloadAsync(path: '/api/books/export', options: GetOptions = {}): Promise<Blob> {
+    return this.requestAsync('GET', path, v.instance(Blob), { ...options, responseType: 'blob' })
   }
 
   deleteAsync(path: ProtectedWritePath, options: RequestOptions = {}) {

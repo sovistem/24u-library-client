@@ -6,6 +6,7 @@ import { AnonymousApi, AuthenticatedApi } from '@/api/api'
 import {
   createBookAsync,
   deleteBookAsync,
+  exportBooksAsync,
   importBooksAsync,
   updateBookAsync,
 } from '@/api/services/books.service'
@@ -95,6 +96,32 @@ describe('book write services', () => {
 
     request.mockResolvedValueOnce({ status: 200, data: { ...result, totalItems: 4 } })
     await expect(importBooksAsync(api(), file)).rejects.toMatchObject({ kind: 'invalidResponse' })
+  })
+
+  it('downloads the export as a Blob with Bearer and the print filter', async () => {
+    const file = new Blob(['{"schemaVersion":1,"books":[]}'], { type: 'application/octet-stream' })
+    request.mockResolvedValueOnce({ status: 200, data: file })
+    await expect(
+      exportBooksAsync(api(), { search: 'Čapek', sortBy: 'title', sortDirection: 'desc', page: 3 }),
+    ).resolves.toBe(file)
+    const config = request.mock.lastCall?.[0]
+    expect(config).toMatchObject({ method: 'get', url: '/api/books/export', responseType: 'blob' })
+    expect(config?.params).toEqual({ search: 'Čapek', sortBy: 'title', sortDirection: 'desc' })
+    expect(config?.headers.Authorization).toBe('Bearer ' + accessToken)
+  })
+
+  it('decodes Problem Details from a Blob error body', async () => {
+    const problem = {
+      type: 'about:blank',
+      title: 'Too large',
+      status: 422,
+      code: 'EXPORT_LIMIT_EXCEEDED',
+    }
+    request.mockResolvedValueOnce({ status: 422, data: new Blob([JSON.stringify(problem)]) })
+    await expect(exportBooksAsync(api(), {})).rejects.toMatchObject({
+      status: 422,
+      code: 'EXPORT_LIMIT_EXCEEDED',
+    })
   })
 
   it('never lets an anonymous client send a write', async () => {

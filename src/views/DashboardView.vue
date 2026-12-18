@@ -61,6 +61,8 @@ onUnmounted(dashboard.cancelLoading)
 </template>
 
 <style scoped lang="scss">
+@use '@/assets/styles/abstracts/colors';
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -71,14 +73,14 @@ onUnmounted(dashboard.cancelLoading)
 .card {
   width: 100%;
   &.card-books {
-    background-color: #d94e34;
-    color: #FFFFFF;
+    background-color: colors.$accent;
+    color: colors.$text-white;
     transition: background-color 0.3s ease-in-out;
     &:hover {
-      background-color: darken(#d94e34, 6%);
+      background-color: colors.$accent-hover;
     }
     &:active {
-      background-color: darken(#d94e34, 10%);
+      background-color: colors.$accent-active;
     }
   }
   // Light skeleton so it stays visible on the coloured card.
@@ -86,7 +88,7 @@ onUnmounted(dashboard.cancelLoading)
     background-color: rgb(255 255 255 / 30%);
   }
   &.card-placeholder {
-    background-color: #c6c6c6;
+    background-color: colors.$placeholder;
   }
 }
 

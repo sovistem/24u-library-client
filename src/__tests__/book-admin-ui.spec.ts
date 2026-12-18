@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import { createPinia } from 'pinia'
 import PrimeVue from 'primevue/config'
+import ToastService from 'primevue/toastservice'
+import Tooltip from 'primevue/tooltip'
 import { nextTick, type Component } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,6 +11,7 @@ import { AnonymousApi, anonymousApiKey } from '@/api/api'
 import { ApiError } from '@/api/api-error.class'
 import BookForm from '@/components/BookForm.vue'
 import BookImportDialog from '@/components/BookImportDialog.vue'
+import BookListExport from '@/components/BookListExport.vue'
 import { clearAccessToken, saveAccessToken } from '@/helpers/access-token.helper'
 import { i18n, primeVueLocale } from '@/i18n/app.i18n'
 import type { BookWriteRequest } from '@/model/dto/book-write.request'
@@ -35,7 +38,8 @@ function mountWith(component: Component, props: Record<string, unknown> = {}) {
     attachTo: document.body,
     props: props as never,
     global: {
-      plugins: [pinia, i18n, [PrimeVue, { locale: primeVueLocale }]],
+      plugins: [pinia, i18n, [PrimeVue, { locale: primeVueLocale }], ToastService],
+      directives: { tooltip: Tooltip },
       provide: { [anonymousApiKey]: new AnonymousApi('http://localhost:8080') },
       stubs: { teleport: true },
     },
@@ -223,5 +227,44 @@ describe('BookImportDialog', () => {
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe(t('bookImport.errors.outcomeUnknown'))
     expect(wrapper.emitted('imported')).toBeUndefined()
+  })
+})
+
+describe('BookListExport', () => {
+  async function mountExport(totalItems: number) {
+    const { wrapper, pinia } = mountWith(BookListExport, {
+      query: { search: 'Čapek' },
+      totalItems,
+      disabled: false,
+    })
+    useBooksStore(pinia).capabilities = {
+      import: { maxFileSizeBytes: 1024, maxItems: 2 },
+      export: { enabled: true },
+    }
+    saveAccessToken('a'.repeat(64), 900)
+    request.mockResolvedValueOnce({ status: 200, data: user })
+    await useAuthStore(pinia).initializeAsync()
+    request.mockClear()
+    return wrapper
+  }
+
+  it('saves the downloaded file as books.json', async () => {
+    const wrapper = await mountExport(2)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    // jsdom has no blob URLs; provide just the two functions the download uses.
+    Object.assign(URL, { createObjectURL: () => 'blob:books', revokeObjectURL: () => undefined })
+    request.mockResolvedValueOnce({ status: 200, data: new Blob(['{}']) })
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(request.mock.lastCall?.[0].url).toBe('/api/books/export')
+    expect(click).toHaveBeenCalledOnce()
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('books.json')
+  })
+
+  it('stops before the request when the result exceeds the import limit', async () => {
+    const wrapper = await mountExport(3)
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(request).not.toHaveBeenCalled()
   })
 })

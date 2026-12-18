@@ -8,6 +8,7 @@ import {
   getBookAsync,
   getBooksAsync,
   getBooksForPrintAsync,
+  exportBooksAsync as requestExportBooksAsync,
   importBooksAsync as requestImportBooksAsync,
   updateBookAsync as requestUpdateBookAsync,
 } from '@/api/services/books.service'
@@ -124,7 +125,13 @@ export const useBooksStore = defineStore('books', () => {
       requestImportBooksAsync(authenticatedApi, file),
     )
 
+  const exportBooksAsync = (query: BooksQuery) =>
+    auth.runAuthenticatedAsync((authenticatedApi) =>
+      requestExportBooksAsync(authenticatedApi, query),
+    )
+
   return {
+    exportBooksAsync,
     createBookAsync,
     updateBookAsync,
     deleteBookAsync,

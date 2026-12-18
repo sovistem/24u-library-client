@@ -8,3 +8,9 @@ $background: #f6f8f9;
 $surface: #fff;
 $text: #2d2d2d;
 $text-white: #ffffff;
+
+// Dashboard accent card: base, hover and pressed, like the primary scale.
+$accent: #d94e34;
+$accent-hover: color.adjust($accent, $lightness: -6%, $space: hsl);
+$accent-active: color.adjust($accent, $lightness: -10%, $space: hsl);
+$placeholder: #c6c6c6;

@@ -9,6 +9,7 @@ import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch
 import { useI18n } from 'vue-i18n'
 import { RouterLink, stringifyQuery, useRoute, useRouter } from 'vue-router'
 
+import BookListExport from '@/components/BookListExport.vue'
 import BookListPrint from '@/components/BookListPrint.vue'
 import { useNotification } from '@/composables/notification.composable'
 import type { BookDetail } from '@/model/dto/book-detail.response'
@@ -80,6 +81,13 @@ const pageSizes = computed(() => {
   if (!sizes.includes(parameters.value.pageSize)) sizes.push(parameters.value.pageSize)
   return sizes.sort((a, b) => a - b)
 })
+
+// Print and export work on the whole result, so they wait for results and a settled search.
+const listActionsDisabled = computed(
+  () =>
+    !books.catalog?.pagination.totalItems ||
+    searchText.value.trim() !== (catalogQuery.value.search ?? ''),
+)
 
 // While a page loads, placeholder rows keep the table height stable (capped to stay light).
 const showSkeleton = computed(() => books.catalogLoading && !books.catalog)
@@ -191,14 +199,10 @@ function closeDetail() {
       class="toolbar-divider"
       aria-hidden="true"
     />
-    <div
-      class="toolbar-actions"
-    >
+    <div class="toolbar-actions">
       <BookListPrint
         :query="catalogQuery"
-        :disabled="
-          !books.catalog?.pagination.totalItems || searchText.trim() !== (catalogQuery.search ?? '')
-        "
+        :disabled="listActionsDisabled"
       />
       <template v-if="auth.verifiedUser">
         <Button
@@ -213,6 +217,12 @@ function closeDetail() {
             <ImportIcon />
           </template>
         </Button>
+        <BookListExport
+          v-if="books.capabilities?.export.enabled"
+          :query="catalogQuery"
+          :total-items="books.catalog?.pagination.totalItems ?? 0"
+          :disabled="listActionsDisabled"
+        />
       </template>
     </div>
     <Button

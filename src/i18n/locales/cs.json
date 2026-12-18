@@ -146,5 +146,11 @@
       "outcomeUnknown": "Server neodpověděl. Import můžete bezpečně zopakovat, již uložené knihy se započtou jako duplicitní.",
       "failed": "Import se nepodařil. Zkuste to znovu."
     }
+  },
+  "bookExport": {
+    "action": "Exportovat",
+    "tooMany": "Export je omezen na {count} knih. Zužte hledání a zkuste to znovu.",
+    "limitExceeded": "Výsledek je pro export příliš velký. Zužte hledání a zkuste to znovu.",
+    "failed": "Export se nepodařil. Zkuste to znovu."
   }
 }

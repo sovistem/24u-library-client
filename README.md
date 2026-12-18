@@ -132,10 +132,11 @@ Define widths once in [the SCSS breakpoint map](src/assets/styles/abstracts/_bre
 
 ## Administration
 
-Sign in with the administrator account created by the server (see the server README for `INITIAL_ADMIN_USERNAME` and `INITIAL_ADMIN_PASSWORD`). The catalog then shows **Přidat knihu** and **Importovat**, and the book detail shows edit and delete icons.
+Sign in with the administrator account created by the server (see the server README for `INITIAL_ADMIN_USERNAME` and `INITIAL_ADMIN_PASSWORD`). The catalog then shows **Přidat knihu**, **Importovat** and **Exportovat**, and the book detail shows edit and delete icons.
 
 - **Add or edit** – title, author's surname and publication year are required. Rating is optional, from 0.5 to 5 in half points. Errors appear next to each field; a duplicate title, author and year is reported at the title. Closing a form with unsaved changes asks for confirmation; logout discards the form without asking.
 - **Import** – select a `books.json` file with `schemaVersion: 1` and a `books` array. A working sample is in the server repository at [`examples/books.json`](https://github.com/sovistem/24u-library-server/blob/master/examples/books.json), with its schema in `examples/books.schema.json`. The dialog shows the size and item limits from `GET /api/capabilities` and, after the upload, the imported, duplicate and invalid counts with reasons per item (numbered from 1). Repeating an import is safe: already stored books count as duplicates.
+- **Export** – when `GET /api/capabilities` reports `export.enabled`, the toolbar offers an export button. It downloads `books.json` with all books matching the current search and sort, in the import format, so the file can be imported again. Results above the import item limit are refused before the request; the server also refuses oversized files (`EXPORT_LIMIT_EXCEEDED`).
 - **Delete** – asks for confirmation and closes the detail. If the current page becomes empty, the catalog moves to the last page with books.
 - **Session** – a valid session survives F5 and new tabs. Logging out in one tab signs out the others. When the access token expires, the client refreshes it once through the HttpOnly cookie; failed writes are never repeated automatically after a timeout.
 
@@ -183,7 +184,6 @@ On 18 December 2026, a clean install from the lockfile in an empty directory pas
 - The combined three-container Compose setup (D-42) is defined in the server repository and still in progress there.
 - By demo decision D-39 the access token is kept in localStorage; XSS could read it. Reassess before production use.
 - A later edit overwrites earlier changes by another administrator; the API has no version check.
-- Export is outside the current scope.
 
 ## Docker image
 

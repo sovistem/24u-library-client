@@ -1,10 +1,11 @@
 import * as v from 'valibot'
 
+import { accessTokenSchema, maximumLifetimeSeconds } from '@/model/dto/token.response'
+
 export const accessTokenStorageKey = 'library.accessToken'
 
-const maximumLifetimeSeconds = 900
 const recordSchema = v.strictObject({
-  accessToken: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  accessToken: accessTokenSchema,
   expiresAt: v.pipe(v.number(), v.safeInteger()),
 })
 
@@ -27,10 +28,15 @@ export function clearAccessToken(): boolean {
   }
 }
 
-export function saveAccessToken(accessToken: string, expiresIn: number): AccessTokenRecord | null {
+// Pass the request start as issuedAt so network latency never extends the absolute expiry.
+export function saveAccessToken(
+  accessToken: string,
+  expiresIn: number,
+  issuedAt = Date.now(),
+): AccessTokenRecord | null {
   const now = Date.now()
   const record = Number.isInteger(expiresIn)
-    ? parseRecord({ accessToken, expiresAt: now + expiresIn * 1000 }, now)
+    ? parseRecord({ accessToken, expiresAt: Math.min(issuedAt, now) + expiresIn * 1000 }, now)
     : null
 
   if (!record) {

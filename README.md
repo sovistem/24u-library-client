@@ -2,7 +2,7 @@
 
 Library is a Czech-language book catalog. The first development phase sets up Vue 3, TypeScript, Vite, Vue Router, Pinia, Czech translations and runtime configuration. The catalog uses PrimeVue, Sass and Axios.
 
-**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search by title, author or publication year. After 300 ms of inactivity, the catalog returns to page one and updates the URL without adding a history entry. Sorting and page size are preserved. Select a book title to see its author, publication year, rating and annotation. Select **Vytisknout seznam** to print all matching books in the current sort order, across all pages. The button loads the complete list before opening the browser print dialog. Administrator login and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
+**Expected result** — The browser tab and dashboard heading both read **Knihovna**. Select **Otevřít katalog** to open the catalog and **Domů** to return. The dashboard requests `GET /api/statistics` on each visit. An empty catalog shows **0**. If the request fails, select **Zkusit znovu** to retry or open the catalog directly. Vue Router loads each view on demand. The catalog at `/books` stays visible behind the drawer at `/books/:id`. Invalid or missing books display **Kniha nebyla nalezena** in the drawer. An unmatched URL displays **Stránka nenalezena** as a separate page. Search by title, author or publication year. After 300 ms of inactivity, the catalog returns to page one and updates the URL without adding a history entry. Sorting and page size are preserved. Select a book title to see its author, publication year, rating and annotation. Select **Vytisknout seznam** to print all matching books in the current sort order, across all pages. The button loads the complete list before opening the browser print dialog. Select **Přihlásit se** to open the login dialog without leaving the current page. After identity verification, the header shows the username. Logout and JSON import are planned. See the [implementation plan](docs/DEVELOPMENT_STATUS.md) in Czech.
 
 ## Quick start
 
@@ -90,7 +90,7 @@ The client groups files by responsibility. The table shows where to add each fil
 | `src/api/` | Shared HTTP client | `api.ts` |
 | `src/api/services/` | One method per endpoint | `books.service.ts` |
 | `src/model/dto` | Valibot schemas and inferred API types | `book-write.request.ts` |
-| `src/model/local-data` | Editable form state and validation | `book-form.data.ts` |
+| `src/model/localData` | Editable form state and validation | `login-form.data.ts` |
 | `src/helpers/` | Shared utilities | `local-storage.helper.ts` |
 | `src/i18n/` | Czech UI messages | `cs.json` |
 | `src/assets/styles` | SCSS variables and mixins | `_colors.scss` |
@@ -167,6 +167,10 @@ Vite preview serves the local build. The WebStorm GUI, browser-to-API integratio
 | Vite reports an occupied port | Stop the existing process on port 10000 before launching another instance. |
 | API works in curl but fails in a browser | Check the exact frontend origin in both development allowlists and confirm that the backend loaded the changes. |
 
-## Planned authentication
+## Authentication at startup
+
+The public catalog opens while Pinia checks the session. A valid stored access token triggers only `GET /api/auth/me`. If the token is missing, expired or rejected with `401 UNAUTHORIZED`, the client attempts one cookie-based `POST /api/auth/refresh` and verifies any new token with `/me`. A 401 on refresh is expected for anonymous visitors. A network failure leaves authentication unavailable and preserves any unexpired token awaiting verification.
+
+Where Web Locks are available, tabs coordinate startup before reading storage. Without Web Locks, startup is coordinated only within each tab. Login, refresh and logout enable cross-origin credentials and send `X-CSRF-Protection: 1` to the configured API origin.
 
 The demo design stores the access token and expiry in localStorage. Same-origin scripts can read this data, so XSS can expose the token. The refresh token stays in an HttpOnly cookie. Reassess access token storage before production use.

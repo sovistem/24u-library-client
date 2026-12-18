@@ -53,3 +53,23 @@ a {
   outline: 2px solid var(--library-primary);
   outline-offset: 2px;
 }
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  height: calc(100vh - 68px);
+}
+
+.p-button svg {
+  width: 24px;
+  height: 22px;
+}

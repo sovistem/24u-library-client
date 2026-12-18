@@ -16,7 +16,7 @@ const errorId = inputId + '-error'
     <slot
       v-bind="{
         id: inputId,
-        'aria-invalid': error ? 'true' : undefined,
+        'aria-invalid': error ? true : undefined,
         'aria-describedby': error ? errorId : undefined,
       }"
     />

@@ -8,6 +8,7 @@ import { AnonymousApi, anonymousApiKey } from '@/api/api'
 import { externalConfigKey, readExternalConfig } from './externalconfig'
 import { breakpointDirective } from '@/directives/breakpoint.directive'
 import { i18n, primeVueLocale } from '@/i18n/app.i18n'
+import { useAuthStore } from '@/stores/auth.store'
 import router from '@/router'
 import { libraryPreset } from '@/assets/styles/library.preset'
 import '@/assets/styles/main.scss'
@@ -23,7 +24,9 @@ if (config.valid) {
     theme: { preset: libraryPreset, options: { darkModeSelector: false } },
   })
   app.use(ToastService)
-  app.use(createPinia())
+  const pinia = createPinia()
+  app.use(pinia)
+  void useAuthStore(pinia).initializeAsync()
   app.directive('breakpoint', breakpointDirective)
   app.use(i18n)
   app.use(router)

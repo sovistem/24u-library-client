@@ -59,6 +59,16 @@
   },
   "auth": {
     "login": "Přihlásit se",
-    "logout": "Odhlásit se"
+    "title": "Přihlášení",
+    "username": "Uživatelské jméno",
+    "password": "Heslo",
+    "invalidUsername": "Zadejte uživatelské jméno o délce nejvýše 100 znaků.",
+    "invalidPassword": "Zadejte heslo.",
+    "failed": "Přihlášení se nezdařilo. Zkuste to znovu.",
+    "logout": "Odhlásit se",
+    "accountMenu": "Účet uživatele {name}",
+    "loggedOut": "Byli jste odhlášeni.",
+    "logoutConflict": "Odhlášení se nezdařilo, protože prohlížeč drží jinou relaci. Zůstáváte přihlášeni, obnovte stránku a zkuste to znovu.",
+    "logoutUnconfirmed": "Odhlášení v tomto prohlížeči proběhlo, ale server ho nepotvrdil. Relace může vypršet až později."
   }
 }

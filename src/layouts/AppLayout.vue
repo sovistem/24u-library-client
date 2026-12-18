@@ -1,15 +1,66 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
+import { defineAsyncComponent, computed, nextTick, ref, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import Avatar from 'primevue/avatar'
+import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
 
+import { useNotification } from '@/composables/notification.composable'
+
+import { useAuthStore } from '@/stores/auth.store'
 import { routeTo } from '@/helpers/route-target.helper'
 import { Route } from '@/router/route.enum'
 import { useLayoutStore } from '@/stores/layout.store'
 
+const LoginDialog = defineAsyncComponent(() => import('@/components/LoginDialog.vue'))
+const auth = useAuthStore()
+const loginVisible = ref(false)
+const account = useTemplateRef<HTMLElement>('account')
 const route = useRoute()
 const isBooksSection = computed(() => route.name === Route.Books || route.name === Route.BookDetail)
 const root = useTemplateRef('root')
 const layout = useLayoutStore()
+const { t } = useI18n()
+const notification = useNotification()
+const accountMenu = useTemplateRef<InstanceType<typeof Menu>>('accountMenu')
+
+const displayName = computed(() => {
+  const user = auth.verifiedUser
+  if (!user) return ''
+  return `${user.givenNames} ${user.familyName}`.trim() || user.username
+})
+const initials = computed(() =>
+  displayName.value
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .join(''),
+)
+const accountItems = computed<MenuItem[]>(() => [
+  { label: displayName.value, disabled: true },
+  { separator: true },
+  { label: t('auth.logout'), disabled: auth.loggingOut, command: () => void logoutAsync() },
+])
+
+async function logoutAsync() {
+  const result = await auth.logoutAsync()
+  if (result === 'conflict') {
+    // The server kept the session, so the avatar stays and the user is told why.
+    notification.showWarning(t('auth.logoutConflict'))
+    return
+  }
+  // The login button replaces the avatar; keep keyboard focus in the header.
+  await nextTick()
+  account.value?.focus()
+  if (result === 'signedOut') notification.showSuccess(t('auth.loggedOut'))
+  else notification.showWarning(t('auth.logoutUnconfirmed'))
+}
+
+function closeLogin() {
+  loginVisible.value = false
+  account.value?.focus()
+}
 
 onMounted(() => {
   if (root.value) layout.observe(root.value)
@@ -53,15 +104,46 @@ onUnmounted(layout.disconnect)
           {{ $t('navigation.books') }}
         </RouterLink>
       </nav>
-      <!-- Login and avatar actions are connected in the authentication wave. -->
+      <template v-if="auth.verifiedUser">
+        <button
+          ref="account"
+          class="account-avatar"
+          type="button"
+          aria-haspopup="menu"
+          aria-controls="account-menu"
+          :aria-label="t('auth.accountMenu', { name: displayName })"
+          :title="displayName"
+          @click="accountMenu?.toggle($event)"
+        >
+          <Avatar
+            :label="initials"
+            shape="circle"
+            aria-hidden="true"
+          />
+        </button>
+        <Menu
+          id="account-menu"
+          ref="accountMenu"
+          :model="accountItems"
+          popup
+        />
+      </template>
       <button
+        v-else
+        ref="account"
         class="account-button"
         type="button"
-        disabled
+        aria-haspopup="dialog"
+        :disabled="auth.state.status === 'initializing'"
+        @click="loginVisible = true"
       >
         {{ $t('auth.login') }}
       </button>
     </header>
+    <LoginDialog
+      v-if="loginVisible"
+      @closed="closeLogin"
+    />
     <main>
       <RouterView />
     </main>
@@ -155,7 +237,25 @@ onUnmounted(layout.disconnect)
   }
 }
 
+.account-avatar {
+  cursor: pointer;
+  grid-area: account;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+
+  &:focus-visible {
+    outline-color: var(--text-white);
+  }
+}
+
 .account-button {
+  cursor: pointer;
   grid-area: account;
   min-height: 44px;
   padding-inline: var(--library-space-2);

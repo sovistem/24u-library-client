@@ -81,3 +81,23 @@ describe('access token storage', () => {
     expect(clearAccessToken()).toBe(false)
   })
 })
+
+describe('absolute expiry', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('counts the lifetime from the request start, not from the slow response', () => {
+    vi.useFakeTimers({ now: 1_000_000 })
+    const issuedAt = Date.now()
+    vi.advanceTimersByTime(5_000)
+    expect(saveAccessToken(token, 900, issuedAt)?.expiresAt).toBe(issuedAt + 900_000)
+  })
+
+  it('rejects a token that already expired in transit', () => {
+    vi.useFakeTimers({ now: 1_000_000 })
+    const issuedAt = Date.now()
+    vi.advanceTimersByTime(31_000)
+    expect(saveAccessToken(token, 30, issuedAt)).toBeNull()
+  })
+})

@@ -2,6 +2,7 @@ import { createPinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import PrimeVue from 'primevue/config'
+import ToastService from 'primevue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -13,6 +14,8 @@ import { routeTo } from '@/helpers/route-target.helper.ts'
 import { Breakpoint } from '@/model/breakpoint.enum'
 import { routes } from '@/router/route.registry'
 import { scrollBehavior } from '@/helpers/scroll-behavior.helper.ts'
+import { clearAccessToken } from '@/helpers/access-token.helper'
+import { useAuthStore } from '@/stores/auth.store'
 import { useLayoutStore } from '@/stores/layout.store'
 import { useBooksStore } from '@/stores/books.store'
 
@@ -34,7 +37,7 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
     global: {
       stubs: { transition: false },
       directives: { breakpoint: breakpointDirective },
-      plugins: [pinia, i18n, router, [PrimeVue, { locale: primeVueLocale }]],
+      plugins: [pinia, i18n, router, [PrimeVue, { locale: primeVueLocale }], ToastService],
       provide: { [anonymousApiKey]: new AnonymousApi('http://localhost:8080') },
     },
   })
@@ -67,12 +70,60 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  clearAccessToken()
   vi.unstubAllGlobals()
   document.documentElement.removeAttribute('style')
   vi.restoreAllMocks()
 })
 
 describe('App', () => {
+  it('shows the account only after the server verifies the identity', async () => {
+    const pinia = createPinia()
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push(routeTo.dashboard())
+    const wrapper = mountApp(router, pinia)
+    try {
+      await flushPromises()
+      const auth = useAuthStore(pinia)
+      request
+        .mockResolvedValueOnce({
+          status: 200,
+          data: { accessToken: 'a'.repeat(64), expiresIn: 900 },
+        })
+        .mockImplementationOnce(async ({ url }) => {
+          await flushPromises()
+          expect(url).toBe('/api/auth/me')
+          expect(auth.verifiedUser).toBeNull()
+          expect(wrapper.find('.account-avatar').exists()).toBe(false)
+          expect(wrapper.get('.account-button').attributes('disabled')).toBeDefined()
+          return {
+            status: 200,
+            data: {
+              id: '01936abc-7def-7000-8000-123456789abc',
+              username: 'verified-admin',
+              givenNames: 'Jan',
+              familyName: 'Novák',
+            },
+          }
+        })
+      expect(await auth.loginAsync(() => ({ username: 'admin', password: 'example' }))).toBe(true)
+      await flushPromises()
+      const avatar = wrapper.get('.account-avatar')
+      expect(avatar.text()).toBe('JN')
+      expect(avatar.attributes('title')).toBe('Jan Novák')
+      expect(wrapper.find('.account-button').exists()).toBe(false)
+
+      request.mockResolvedValueOnce({ status: 204, data: '' })
+      expect(await auth.logoutAsync()).toBe('signedOut')
+      await flushPromises()
+      expect(wrapper.find('.account-avatar').exists()).toBe(false)
+      expect(wrapper.get('.account-button').attributes('disabled')).toBeUndefined()
+    } finally {
+      clearAccessToken()
+      wrapper.unmount()
+    }
+  })
+
   it('measures the layout immediately, follows CSS thresholds and disconnects on unmount', async () => {
     const pinia = createPinia()
     const router = createRouter({ history: createMemoryHistory(), routes })
@@ -506,11 +557,11 @@ describe('App', () => {
       await router.push(routeTo.dashboard())
       const wrapper = mountApp(router)
       await vi.waitFor(() =>
-        expect(wrapper.get('dd').text()).toContain('Počet knih se nepodařilo načíst.'),
+        expect(wrapper.get('.card-books .p-card-content').text()).toContain('Počet knih se nepodařilo načíst.'),
       )
       expect(wrapper.get('main a').attributes('href')).toBe('/books')
-      await wrapper.get('dd button').trigger('click')
-      await vi.waitFor(() => expect(wrapper.get('dd').text()).toBe('12'))
+      await wrapper.get('.card-books button').trigger('click')
+      await vi.waitFor(() => expect(wrapper.get('.card-books .p-card-content').text()).toBe('12'))
       wrapper.unmount()
     },
   )
@@ -522,9 +573,9 @@ describe('App', () => {
     await router.push(routeTo.dashboard())
     const wrapper = mountApp(router, pinia)
 
-    expect(wrapper.get('dd').text()).toBe('Načítání…')
+    expect(wrapper.get('.card-books .p-card-content').text()).toBe('Načítání…')
     expect(wrapper.get('main a').attributes('href')).toBe('/books')
-    await vi.waitFor(() => expect(wrapper.get('dd').text()).toBe('0'))
+    await vi.waitFor(() => expect(wrapper.get('.card-books .p-card-content').text()).toBe('0'))
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'get', url: '/api/statistics' }),
     )
@@ -534,7 +585,7 @@ describe('App', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('Počet výsledků: 3'))
 
     await router.push(routeTo.dashboard())
-    await vi.waitFor(() => expect(wrapper.get('dd').text()).toBe('12'))
+    await vi.waitFor(() => expect(wrapper.get('.card-books .p-card-content').text()).toBe('12'))
     wrapper.unmount()
   })
 

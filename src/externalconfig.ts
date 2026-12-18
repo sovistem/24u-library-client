@@ -7,15 +7,15 @@ declare global {
   }
 }
 
-const externalConfigSchema = v.object({
-  apiOrigin: v.pipe(
-    v.string(),
-    // Check the raw authority before URL normalization can hide a path or credentials.
-    v.regex(/^https?:\/\/[^\s/?#@\\]+(?<!:)$/i),
-    v.url(),
-    v.transform((value) => new URL(value).origin),
-  ),
-})
+export const apiOriginSchema = v.pipe(
+  v.string(),
+  // Check the raw authority before URL normalization can hide a path or credentials.
+  v.regex(/^https?:\/\/[^\s/?#@\\]+(?<!:)$/i),
+  v.url(),
+  v.transform((value) => new URL(value).origin),
+)
+
+const externalConfigSchema = v.object({ apiOrigin: apiOriginSchema })
 
 export type ExternalConfig = v.InferOutput<typeof externalConfigSchema>
 

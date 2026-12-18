@@ -7,9 +7,13 @@ export function useNotification() {
     toast.add({ severity: 'success', summary: message, life: 4000 })
   }
 
+  function showWarning(message: string) {
+    toast.add({ severity: 'warn', summary: message })
+  }
+
   function showError(message: string) {
     toast.add({ severity: 'error', summary: message })
   }
 
-  return { showSuccess, showError }
+  return { showSuccess, showWarning, showError }
 }

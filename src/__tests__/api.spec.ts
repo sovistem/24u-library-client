@@ -2,7 +2,7 @@ import { AxiosError } from 'axios'
 import * as v from 'valibot'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { AnonymousApi } from '@/api/api'
+import { acceptsBearer, AnonymousApi } from '@/api/api'
 
 import { mockAxiosAdapter } from './axios-adapter.helper'
 
@@ -81,5 +81,35 @@ describe('API responses', () => {
       api.getAsync('/api/example', schema, { signal: controller.signal }),
     ).rejects.toMatchObject({ kind: 'cancelled' })
     expect(request).not.toHaveBeenCalled()
+  })
+})
+
+describe('Bearer allowlist', () => {
+  const bookId = '/api/books/01936abc-7def-7000-8000-123456789abc'
+
+  it.each([
+    ['GET', '/api/auth/me'],
+    ['POST', '/api/auth/logout'],
+    ['POST', '/api/books'],
+    ['POST', '/api/books/import'],
+    ['PUT', bookId],
+    ['DELETE', bookId],
+  ] as const)('sends the token for %s %s', (method, path) => {
+    expect(acceptsBearer(method, path)).toBe(true)
+  })
+
+  it.each([
+    ['GET', '/api/books'],
+    ['GET', bookId],
+    ['GET', '/api/books/print'],
+    ['GET', '/api/statistics'],
+    ['GET', '/api/capabilities'],
+    ['POST', '/api/auth/login'],
+    ['POST', '/api/auth/refresh'],
+    ['PUT', '/api/books/import'],
+    ['DELETE', '/api/books/not-a-uuid'],
+    ['DELETE', bookId + '/x'],
+  ] as const)('omits the token for %s %s', (method, path) => {
+    expect(acceptsBearer(method, path)).toBe(false)
   })
 })

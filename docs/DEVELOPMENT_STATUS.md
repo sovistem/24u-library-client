@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Následuje 7.1, ověření kontraktu autentizace. Lokální seznam knih na 8080 již odpovídá HTTP 200.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Následuje vlna 8, správa knih a import. Lokální seznam knih na 8080 již odpovídá HTTP 200.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -360,22 +360,90 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 
 ## Vlna 7 – Autentizace a relace · P0
 
-- [ ] 7.1 Porovnat D-36 ve znění D-39, SECURITY a aktuální OpenAPI.
-- [ ] 7.2 Definovat Auth DTO a služby login, me, refresh a logout.
-- [ ] 7.3 AuthStore rozliší inicializaci, anonymní a přihlášený stav, síťovou chybu řešit zvlášť.
-- [ ] 7.4 Nastavit credentials, kontrolu cíle požadavků a X-CSRF-Protection dle API.
-- [ ] 7.5 Login Dialog s LocalData, obecným hlášením a ochranou proti dvojímu odeslání.
-- [ ] 7.6 Ověřit identitu přes /api/auth/me, admin UI zpřístupnit až po ověření.
-- [ ] 7.7 Avatar, menu, logout, vyčištění admin stavu při zachování katalogu. Ošetřit 409 i nepotvrzený logout.
-- [ ] 7.8 AuthenticatedApi přidává hlavičku `Authorization: Bearer <accessToken>` pouze pro určené chráněné endpointy vlastního API. AnonymousApi ji nepřidává.
-- [ ] 7.9 Refresh přes HttpOnly cookie, spočítat absolutní expiraci z expiresIn a nahradit celý záznam.
-- [ ] 7.10 Sdílet jednu probíhající refresh promise uvnitř záložky.
-- [ ] 7.11 401 řešit nejvýše jedním bezpečným opakováním ve stejné relaci, bez retry při 403, ztraceném refreshi nebo timeoutu zápisu.
-- [ ] 7.12 Při F5 ověřit uložený access přes me bez rotace. Prověřit chybějící, poškozené, expirované a nedostupné úložiště.
-- [ ] 7.13 Web Lock library-auth přes login, refresh a logout včetně publikace stavu. Pod zámkem znovu načíst stav.
-- [ ] 7.14 Aktualizovat vlastní Pinia přímo a ostatní záložky přes storage. Odmítnout zastaralé odpovědi po odhlášení.
-- [ ] 7.15 Ověřit expiraci, výpadek při startu, souběh logoutu s obnovou a fallback bez Web Locks.
-- [ ] 7.16 Otestovat dvě záložky, současné 401, F5, změnu identity, cookies a absenci citlivých logů.
+- [x] 7.1 Porovnat D-36 ve znění D-39, SECURITY a aktuální OpenAPI.
+  - Bez změny kódu. Živé `/api/openapi.json` potvrzuje login a refresh s TokenResponse, me s Bearerem a logout s 204 či konfliktem 409. Všechny tři POST vyžadují X-CSRF-Protection. LoginInput navíc odmítá prázdné hodnoty tvořené mezerami a nový řádek ve jménu. Heslo se neořezává.
+  - D-39 ponechává v localStorage pouze access token s absolutní expirací. Refresh zůstává v HttpOnly cookie. Auth operace automaticky neopakovat. Úložiště, koordinaci záložek a řízení relace řeší další kroky.
+- [x] 7.2 Definovat Auth DTO a služby login, me, refresh a logout.
+  - `src/model/dto/{login.request,token.response,current-user.response}.ts`, `src/helpers/access-token.helper.ts` – Valibot schémata, společná kontrola tokenu a limitu 900 sekund. API může vrátit nulu, která už není použitelná pro uložení.
+  - `src/api/services/auth.service.ts`, `src/api/api.ts` – čtyři metody, ověření odpovědí včetně 204. Auth POST používá credentials a CSRF. AuthenticatedApi dostává token pro konkrétní instanci a přidává Bearer jen pro GET me a POST logout. Po výměně tokenu použít novou instanci.
+  - `src/__tests__/auth-service.spec.ts` – testovací adaptér Axiosu s fiktivními údaji, kontrola hlaviček, těla, chyb, timeoutu bez opakování a konfliktu relací.
+  - 18. 12. 2026 – Vitest 98/98, build včetně typů, ESLint a Oxlint. Bez přihlášení k živému API. V 7.4 a 7.8 zbývá ověřit cílový origin, hlavičky a použití aktuálního tokenu v návaznosti na AuthStore.
+- [x] 7.3 AuthStore rozliší inicializaci, anonymní a přihlášený stav, síťovou chybu řešit zvlášť.
+  - `src/stores/auth.store.ts`, `src/main.ts` – start bez blokování katalogu. Platný token ověřuje /me, při chybějícím, expirovaném nebo odmítnutém tokenu proběhne jeden pokus o obnovu. Výpadek nepotvrzuje odhlášení.
+  - `src/__tests__/auth-store.spec.ts`, `README.md` – testy a popis startu včetně sdílené inicializace a čtení úložiště pod Web Lockem, pokud je dostupný.
+- [x] 7.4 Nastavit credentials, kontrolu cíle požadavků a X-CSRF-Protection dle API.
+  - `src/externalconfig.ts`, `src/api/api.ts` – společné schéma originu a kontrola cílové cesty před odesláním. Cross-origin credentials a X-CSRF-Protection jen pro POST login, refresh a logout.
+  - `src/__tests__/auth-service.spec.ts` – kontrola odmítnutí nepovolených adres a POST endpointů před odesláním, kontrola hlaviček /me.
+  - 18. 12. 2026 – pro oba kroky Vitest 106/106 s mockovaným Axios adaptérem, build včetně typů, ESLint a Oxlint. Ověření živé relace ve dvou záložkách zbývá v 7.16.
+- [x] 7.5 Login Dialog s LocalData, obecným hlášením a ochranou proti dvojímu odeslání.
+  - `src/layouts/AppLayout.vue`, `src/components/LoginDialog.vue`, `src/i18n/locales/cs.json` – dialog načtený na vyžádání, ochrana proti dvojímu odeslání, obecná chyba a návrat fokusu bez změny URL.
+  - `src/model/localData/login-form.data.ts`, `src/model/deep-partial.type.ts`, `src/components/FormField.vue` – převod formuláře na DTO přes loginSchema, chyby u polí a typ aria-invalid pro InputText.
+  - `src/stores/auth.store.ts`, `README.md` – login s ověřením přes /me a zobrazením jména do zavedení avataru. Heslo se nepředává přímo v argumentech akce Pinia.
+  - 18. 12. 2026 – `src/__tests__/login-dialog.spec.ts` ověřuje chyby, fokus, dvojí submit a nový pokus s mockovaným API. Vitest 107/107, build včetně typů, ESLint a Oxlint prošly. Chrome na /books ověřil otevření, prázdná pole, Esc a návrat fokusu. Bez živého přihlášení.
+- [x] 7.6 Ověřit identitu přes /api/auth/me, admin UI zpřístupnit až po ověření.
+  - `src/stores/auth.store.ts`, `src/layouts/AppLayout.vue` – hlavička používá verifiedUser. Při čekání na /me zůstává stav initializing, identita je dostupná až po validaci odpovědi a kontrole expirace. Oprávnění k operacím kontroluje server.
+  - `src/__tests__/app-root.spec.ts`, `src/__tests__/auth-store.spec.ts` – ověřeno skrytí účtu během čekání, při 401 a neplatném DTO i zobrazení jména z /me po úspěchu.
+  - 18. 12. 2026 – Vitest 110/110 s mockovaným API, build včetně typů, Oxlint a ESLint změněných souborů prošly. ESLint celého projektu hlásí nepoužitý import onUnmounted v BookListPrint.vue.
+- [x] 7.7 Avatar, menu, logout, vyčištění admin stavu při zachování katalogu. Ošetřit 409 i nepotvrzený logout.
+  - `src/stores/auth.store.ts` – logout se sdíleným požadavkem a příznakem loggingOut. 204 i nepotvrzený logout smažou token a identitu, 409 AUTH_SESSION_CONFLICT relaci ponechá, protože ji server nerevokoval. Bez automatického opakování. Katalog je v jiných stores a zůstává.
+  - `src/layouts/AppLayout.vue`, `src/composables/notification.composable.ts`, `src/i18n/locales/cs.json` – Avatar s iniciálami a popup Menu se jménem a odhlášením, aria popisky, fokus po odhlášení na tlačítko přihlášení. Toast pro potvrzení, konflikt a nepotvrzené odhlášení.
+  - `src/views/DashboardView.vue` – tlačítko Zkusit znovu uvnitř odkazu na katalog už nenaviguje (prevent/stop).
+  - `src/components/BookListPrint.vue` – odstraněn nepoužitý import onUnmounted.
+  - `src/__tests__/{auth-store,app-root}.spec.ts` – logout 204/409/síť/timeout a souběh, avatar a návrat tlačítka přihlášení. Selektory dashboardu upraveny na kartu.
+  - 18. 12. 2026 – Vitest 115/115, vue-tsc, build, ESLint a Oxlint prošly. Bez živého API a ruční kontroly v prohlížeči.
+- [x] 7.8 AuthenticatedApi přidává hlavičku `Authorization: Bearer <accessToken>` pouze pro určené chráněné endpointy vlastního API. AnonymousApi ji nepřidává.
+  - `src/api/api.ts` – jeden seznam chráněných endpointů podle API_DESIGN (GET me, POST logout, POST books a import, PUT/DELETE books/{UUID v7}). Veřejná čtení, login a refresh token nedostanou. AnonymousApi token nemá. PUT/DELETE metody přibudou s vlnou 8.
+  - `src/__tests__/api.spec.ts` – povolené i odmítnuté kombinace metody a cesty. Odeslání hlavičky na /me a její absenci u statistik už ověřuje auth-service.spec.ts.
+  - 18. 12. 2026 – Vitest, vue-tsc, build, ESLint a Oxlint prošly. Bez živého API.
+- [x] 7.9 Refresh přes HttpOnly cookie, spočítat absolutní expiraci z expiresIn a nahradit celý záznam.
+  - `src/helpers/access-token.helper.ts` – absolutní expirace se počítá od začátku požadavku (issuedAt), takže latence ji neprodlouží. Token prošlý už během přenosu se neuloží.
+  - `src/stores/auth.store.ts` – akce refreshSessionAsync obnoví relaci přes cookie bez Beareru a nahradí celý záznam v úložišti i Pinia při zachování identity. 401 nebo nepoužitelná životnost znamená lokální odhlášení. Výpadek či timeout stav nemění a neopakuje se, protože ztracená odpověď mohla relaci už rotovat. Odpověď doručená po logoutu se zahodí. Login a obnova při startu také používají issuedAt.
+  - `src/__tests__/{access-token,auth-store}.spec.ts` – výpočet expirace s pomalou odpovědí, nahrazení záznamu, 401, nulová životnost, timeout bez opakování a opožděná odpověď po logoutu.
+  - 18. 12. 2026 – Vitest 138/138, vue-tsc, build, ESLint a Oxlint prošly. Bez živého API. Sdílení promise a Web Lock řeší 7.10 a 7.13.
+- [x] 7.10 Sdílet jednu probíhající refresh promise uvnitř záložky.
+  - `src/stores/auth.store.ts` – refreshSessionAsync sdílí jednu probíhající promise, souběžní volající dostanou stejný výsledek a rotace proběhne jen jednou. Po dokončení se promise uvolní pro další obnovu. Start aplikace sdílí vlastní inicializační promise už od 7.3.
+  - `src/__tests__/auth-store.spec.ts` – dva souběžné požadavky vedou na jeden refresh, další volání po dokončení spustí nový.
+  - 18. 12. 2026 – Vitest, vue-tsc, build, ESLint a Oxlint prošly. Koordinace mezi záložkami přes Web Lock zůstává na 7.13.
+- [x] 7.11 401 řešit nejvýše jedním bezpečným opakováním ve stejné relaci, bez retry při 403, ztraceném refreshi nebo timeoutu zápisu.
+  - `src/stores/auth.store.ts` – runAuthenticatedAsync spustí chráněný požadavek s aktuálním tokenem. Jen po 401 UNAUTHORIZED, které server vrací před čtením těla, proběhne sdílený refresh a jedno opakování s novým tokenem téže identity. Pokud mezitím obnovil token jiný volající, opakuje se bez dalšího refreshe. 403, timeout, síťová chyba, ztracený refresh, druhé 401, logout či jiná identita se předají volajícímu bez opakování. Bez přihlášení se nic neodešle.
+  - `src/__tests__/auth-store.spec.ts` – úspěšné opakování s novým Bearerem, bez smyčky po druhém 401, 403 a timeout bez refreshe, odmítnutý a ztracený refresh, dvě souběžná 401 s jedním refreshem, logout během požadavku a anonymní stav.
+  - 18. 12. 2026 – Vitest 149/149, vue-tsc, build, ESLint a Oxlint prošly. Chráněné služby knih začnou wrapper používat ve vlně 8. Bez živého API.
+- [x] 7.12 Při F5 ověřit uložený access přes me bez rotace. Prověřit chybějící, poškozené, expirované a nedostupné úložiště.
+  - Bez změny produkčního kódu. Obnova z 7.3 už splňuje zadání: platný uložený access se ověří jen přes /me bez rotace, chybějící, poškozený, neočekávaný nebo expirovaný záznam se smaže a následuje jeden refresh přes cookie. Nedostupné úložiště drží relaci jen v paměti. Výpadek, 403 a neplatná odpověď ponechají token a stav unavailable.
+  - `src/__tests__/auth-store.spec.ts` – doplněny testy poškozeného JSON, záznamu s cizím polem, expirovaného záznamu, blokovaného localStorage a tokenu, který vypršel během čekání na /me.
+  - 18. 12. 2026 – Vitest 154/154, vue-tsc, build, ESLint a Oxlint prošly. Skutečné F5 v prohlížeči zůstává na 7.16.
+- [x] 7.13 Web Lock library-auth přes login, refresh a logout včetně publikace stavu. Pod zámkem znovu načíst stav.
+  - `src/stores/auth.store.ts` – společný withAuthLock drží exkluzivní zámek library-auth přes start, login, refresh i logout až do uložení tokenu a publikace stavu v Pinia. Refresh pod zámkem znovu načte localStorage a převezme novější token, který mezitím uložila jiná záložka, bez další rotace.
+  - `src/__tests__/auth-store.spec.ts` – zámek u všech čtyř operací, převzetí tokenu jiné záložky a logout čekající na běžící refresh s použitím rotovaného tokenu.
+- [x] 7.14 Aktualizovat vlastní Pinia přímo a ostatní záložky přes storage. Odmítnout zastaralé odpovědi po odhlášení.
+  - `src/stores/auth.store.ts` – vlastní záložka mění Pinia přímo, ostatní reagují na událost storage jen pro klíč tokenu. Smazání znamená odhlášení bez požadavku. Nový token se před zobrazením identity ověří přes /me, protože může patřit jinému uživateli. Ověření předběhnuté novější změnou se zahodí, odmítnutý token stav odhlásí, výpadek stav nemění. Posluchač se odregistruje při $dispose. Opožděný refresh po logoutu odmítá už 7.9, opakování po logoutu 7.11.
+  - `src/__tests__/auth-store.spec.ts` – logout a login z jiné záložky, jiná identita, zastaralé ověření a ignorování cizích klíčů.
+- [x] 7.15 Ověřit expiraci, výpadek při startu, souběh logoutu s obnovou a fallback bez Web Locks.
+  - `src/stores/auth.store.ts` – lokálně prošlý token se před chráněným požadavkem nejprve obnoví místo zbytečného 401.
+  - `src/__tests__/auth-store.spec.ts` – obnova prošlého tokenu před požadavkem, login po výpadku při startu, logout během refreshe a celý cyklus bez navigator.locks. Ostatní testy také běží bez Web Locks.
+  - 18. 12. 2026 – pro 7.13–7.15 Vitest 164/164, vue-tsc, build, ESLint a Oxlint prošly.
+- [~] 7.16 Otestovat dvě záložky, současné 401, F5, změnu identity, cookies a absenci citlivých logů.
+  - Bez změny kódu. Automaticky ověřeno: současné 401 s jedním refreshem, F5 a poškozené úložiště, změna identity a odhlášení přes storage, zámek mezi operacemi. Statická kontrola src: žádné console.*, sessionStorage, v-html ani innerHTML, token se nepředává komponentám ani do URL.
+  - Otevřené – ruční průchod v prohlížeči s živým API (backend na 8080 odpovídá 200): login ve dvou záložkách, F5, logout v jedné záložce, přihlášení jiného uživatele, atributy cookie library_refresh_token (HttpOnly, SameSite=Lax, Path=/api/auth) a konzole bez tokenů. Vyžaduje přihlašovací údaje vlastníka.
+
+### Souhrn vlny 7 – dokončeno 15/16
+
+- 7.1 Kontrakty D-36/D-39, SECURITY a OpenAPI porovnány.
+- 7.2 Auth DTO a čtyři služby s validací odpovědí.
+- 7.3 AuthStore rozlišuje inicializaci, anonymní, přihlášený a nedostupný stav.
+- 7.4 Credentials, kontrola cíle a X-CSRF-Protection jen pro auth POST.
+- 7.5 Login Dialog s LocalData, obecnou chybou a ochranou proti dvojímu odeslání.
+- 7.6 Admin UI až po ověření identity přes /me.
+- 7.7 Avatar s menu, logout s 204, 409 a nepotvrzeným výsledkem.
+- 7.8 Bearer jen pro seznam chráněných endpointů.
+- 7.9 Refresh přes cookie s absolutní expirací od začátku požadavku.
+- 7.10 Jedna sdílená refresh promise v záložce.
+- 7.11 Nejvýše jedno opakování po 401 ve stejné relaci.
+- 7.12 F5 a vadné či nedostupné úložiště ověřeny testy.
+- 7.13 Web Lock library-auth přes všechny auth operace.
+- 7.14 Synchronizace záložek přes storage s ověřením identity.
+- 7.15 Expirace, výpadek, souběh a fallback bez Web Locks ověřeny.
+- 7.16 Částečně – automatické a statické kontroly hotové, ruční test dvou záložek s živým API nedokončen.
 
 ## Vlna 8 – Správa knih a import · 8.1–8.13 P0, 8.14–8.20 P1
 

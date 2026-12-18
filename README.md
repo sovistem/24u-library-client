@@ -56,7 +56,7 @@ curl -fsS http://localhost:8080/api/health
 curl -fsS http://localhost:8080/api/statistics
 ```
 
-Expect `{"status":"ok"}` and a JSON object with a numeric `totalBooks` field. A 404 at the API root is expected. Run Vite separately from the client directory. The combined Apache image serving both the client and API is planned for phase 9.
+Expect `{"status":"ok"}` and a JSON object with a numeric `totalBooks` field. A 404 at the API root is expected. Run Vite separately from the client directory. For the combined deployment, the client has its own Nginx image (see [Docker image](#docker-image)).
 
 The backend development configuration allows credentialed requests from `http://localhost:10000` by default. Use `localhost` consistently for both services. Chrome blocks cross-origin reads from `http://localhost:5173` with these defaults, even if an OPTIONS request returns 204. To use a different frontend port, add the exact origin to both `cors.allowedOrigins` and `auth.csrf.trustedOrigins` in the server's `config/appsettings.development.yaml`. Restart the backend and rebuild its image if it contains a copy of that file.
 
@@ -72,7 +72,7 @@ window.config = {
 
 Set `apiOrigin` to an HTTP or HTTPS origin such as `https://api.test.com`. Include only the scheme, host and optional port. Omit the trailing slash, path, credentials, query and fragment. Each API service will supply its complete path, for example `/api/books`.
 
-For local development, edit `public/config.js`. For a built client, replace `config.js` in the deployed web root and reload the page. A new build copies the source file again. For a shared Apache deployment, set the origin to the public site origin. Keep this script writable only by trusted administrators and never include secrets.
+For local development, edit `public/config.js`. For a built client, replace `config.js` in the deployed web root and reload the page. A new build copies the source file again. For the combined Nginx deployment, set the origin to the public site origin, for example `http://localhost:8080`. Keep this script writable only by trusted administrators and never include secrets.
 
 If the file is missing or the value is invalid, the app displays a Czech configuration error before mounting. Check that `/config.js` serves JavaScript and that the origin matches the format above. Valibot checks the format only. If the API is unreachable, the drawer offers a retry.
 
@@ -157,6 +157,21 @@ The terminal startup and HTTP checks were verified locally. On 17 December 2026 
 4. Open `/books/invalid/extra` and reload. The full-page error should link back to the catalog.
 
 Vite preview serves the local build. The WebStorm GUI, browser-to-API integration and combined Docker deployment remain unverified.
+
+## Docker image
+
+Per server decision D-42, the client runs as the `frontend` service of the server's Compose stack. The [Dockerfile](Dockerfile) installs dependencies with `npm ci`, runs `npm run build` and copies `dist/` into an Nginx image without Node. [docker/nginx.conf](docker/nginx.conf) defines the runtime behaviour:
+
+- `/api` and `/api/…` go unchanged to `backend:80`, including cookies, auth headers, multipart uploads up to 6 MB and error responses.
+- Client routes such as `/books/{id}` fall back to `index.html`. Missing files with an extension return 404, not the app.
+- `/assets/` is cached for a year as immutable. `index.html` uses `no-cache` and `/config.js` uses `no-store`, so a replaced config applies after F5 without a rebuild. To replace it, mount a file over `/usr/share/nginx/html/config.js`.
+- The CSP allows same-origin scripts only. Styles need `'unsafe-inline'` because PrimeVue injects its theme as `<style>` elements.
+
+Third-party license notices from the bundle are written to `dist/licenses/third-party.md`, next to the Inter font license.
+
+```sh
+docker build -t library-client .
+```
 
 ## Troubleshooting
 

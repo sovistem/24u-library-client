@@ -1,0 +1,15 @@
+.git
+.idea
+.vscode
+node_modules
+dist
+dist-ssr
+coverage
+docs
+*.log
+*.tsbuildinfo
+.eslintcache
+.env
+.env.*
+Dockerfile
+.dockerignore

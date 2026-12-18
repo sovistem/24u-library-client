@@ -4,7 +4,7 @@
 
 ## Aktuální stav
 
-FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Vlna 8 implementována, zbývají ruční ověření 8.13, 8.19 a 8.20 s živým API. Následuje vlna 9. Lokální seznam knih na 8080 již odpovídá HTTP 200.
+FileMaker je podle vlastníka dokončen. Backend hlásí hotové funkce po krok 6.11. Společný build a integrace čekají na ověření. Klient má Vue, Router, Pinia, TypeScript, Vite, Sass a Vitest. App.vue vykresluje společný AppLayout s RouterView. Dashboard a Books mají vlastní setup stores a vzájemné odkazy. Vlny 1–6 dokončeny. Vlna 7 dokončena kromě ručního testu dvou záložek v 7.16. Vlna 8 implementována, zbývají ruční ověření 8.13, 8.19 a 8.20 s živým API. Vlna 9 hotova kromě ověření celé sestavy Compose. Následuje vlna 10. Lokální seznam knih na 8080 již odpovídá HTTP 200.
 
 Přednost mají P0, včetně společné instalace. P1 řešit podle času až po ověření MVP. Společné kontrakty a rozhodnutí vede 24u-library-server/docs, zejména D-36 až D-40. Tento dokument eviduje realizaci klienta.
 
@@ -515,17 +515,45 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 
 ## Vlna 9 – Optimalizace a společný balíček · P0/P1
 
-- [ ] 9.1 Změřit produkční JS a CSS včetně gzip.
-- [ ] 9.2 P1 – při podezřelé velikosti buildu analyzovat závislosti, duplicity a chunky nástrojem kompatibilním s Vite.
-- [ ] 9.3 Ověřit individuální importy PrimeVue a odstranění nepoužitých komponent.
-- [ ] 9.4 Zkontrolovat skutečné síťové požadavky pro Dashboard, Books a detail.
-- [ ] 9.5 P1 – podle měření odložit Drawer, login, formulář a import do okamžiku použití.
-- [ ] 9.6 P1 – upravit rozdělení chunků jen při měřitelném přínosu.
-- [ ] 9.7 Prověřit CSS, ikony, fonty a nevyužité assets. Zachovat předepsaná licenční a autorská oznámení MIT v distribuci.
-- [ ] 9.8 Ověřit produkční sestavení přes preview.
-- [ ] 9.9 Integrovat npm ci a build do multi-stage Docker buildu serveru, dist do Apache bez Node runtime.
-- [ ] 9.10 Ověřit SPA fallback mimo /api, cache indexu a verzovaných assets, CSP kompatibilní s PrimeVue. Pro /config.js zakázat dlouhodobou cache, ověřit výměnu souboru v Dockeru a změnu po F5 bez rebuildu.
-- [ ] 9.11 Prověřit výsledný image, společný origin, přímé odkazy a F5.
+- [x] 9.1 Změřit produkční JS a CSS včetně gzip.
+  - Bez změny kódu. Vstupní stránka: index JS 588 kB (gzip 161,5 kB), CSS 5 kB (gzip 1,6 kB), HTML 0,3 kB. BooksView 388 kB (gzip 84,8 kB), ostatní chunky do 13 kB. Fonty Inter WOFF2 48 + 85 kB.
+- [x] 9.2 P1 – při podezřelé velikosti buildu analyzovat závislosti, duplicity a chunky nástrojem kompatibilním s Vite.
+  - Analýza zdrojových map: BooksView tvoří hlavně DataTable z PrimeVue, index Vue, Valibot, Axios, Router, i18n a preset Aura. Duplicity ani nečekané balíčky nenalezeny, úprava není potřeba.
+- [x] 9.3 Ověřit individuální importy PrimeVue a odstranění nepoužitých komponent.
+  - Všechny komponenty PrimeVue se importují jednotlivě. `package.json`, `package-lock.json` – odebrán nepoužívaný balíček primeicons.
+- [x] 9.4 Zkontrolovat skutečné síťové požadavky pro Dashboard, Books a detail.
+  - Vstupní HTML načte config.js, index JS a CSS. Dashboard, Books, NotFound, LoginDialog, detail, formuláře a import se načítají až při použití. Požadavky API odpovídají vlnám 4–6.
+- [x] 9.5 P1 – podle měření odložit Drawer, login, formulář a import do okamžiku použití.
+  - Bez změny, Drawer, login, BookForm i import už jsou async komponenty (vlny 6–8).
+- [x] 9.6 P1 – upravit rozdělení chunků jen při měřitelném přínosu.
+  - Bez změny. DataTable je nutná pro katalog, další dělení by nepřineslo měřitelný přínos.
+- [x] 9.7 Prověřit CSS, ikony, fonty a nevyužité assets. Zachovat předepsaná licenční a autorská oznámení MIT v distribuci.
+  - `vite.config.ts` – build.license zapisuje licence přibalených balíčků do `dist/licenses/third-party.md` vedle licence Inter. Smazány zastaralé zkompilované `vite.config.{js,d.ts}` a `vitest.config.{js,d.ts}` z vlny 3/4, protože Vite načítal .js místo .ts a ignoroval změny konfigurace. `eslint.config.js` je záměrný re-export a zůstává.
+  - `index.html` – opraven typ favicony na image/svg+xml.
+- [x] 9.8 Ověřit produkční sestavení přes preview.
+  - vite preview: /, /books a přímý detail vrací aplikaci, config.js a licence dostupné.
+- [x] 9.9 Integrovat npm ci a build do multi-stage Docker buildu serveru, dist do Apache bez Node runtime.
+  - Podle D-42 nahrazuje Apache samostatný Nginx image klienta. `Dockerfile`, `.dockerignore` – Node 22 Alpine s npm ci a npm run build, výsledný nginx:1.29-alpine jen s dist bez Node. `docker build` prošel. Služba frontend v compose.yaml patří do kroku 7.2–7.5 backendu, backend repozitář nebyl měněn.
+- [x] 9.10 Ověřit SPA fallback mimo /api, cache indexu a verzovaných assets, CSP kompatibilní s PrimeVue. Pro /config.js zakázat dlouhodobou cache, ověřit výměnu souboru v Dockeru a změnu po F5 bez rebuildu.
+  - `docker/nginx.conf`, `docker/security-headers.conf` – /api a /api/… beze změny na backend:80, upload do 6 MB, SPA fallback jen pro cesty bez přípony, chybějící soubory 404. Assets immutable na rok, index no-cache, config.js no-store. CSP s 'unsafe-inline' jen pro styly PrimeVue.
+  - Ověřeno kontejnerem proti lokálnímu API přes dočasný relay: query, Problem Details 404, 401 u multipart importu bez tokenu, 403 CSRF při cizím originu, X-Request-ID. Vyměněný config.js připojený jako soubor se projevil bez rebuildu.
+- [~] 9.11 Prověřit výsledný image, společný origin, přímé odkazy a F5.
+  - Headless Chrome přes Nginx: katalog načetl 3 knihy z API, přímý odkaz na chybějící knihu otevřel Drawer, bez porušení CSP. Celá sestava tří kontejnerů, společný origin s přihlášením a F5 se ověří po kroku 7.5 backendu.
+  - 18. 12. 2026 – Vitest 198/198, vue-tsc, build, ESLint a Oxlint prošly.
+
+### Souhrn vlny 9 – dokončeno 10/11
+
+- 9.1 Velikosti JS, CSS a fontů včetně gzip změřeny.
+- 9.2 Analýza chunků bez nálezu duplicit.
+- 9.3 Jednotlivé importy PrimeVue, odebrán primeicons.
+- 9.4 Síťové načítání odpovídá lazy routám a komponentám.
+- 9.5 Odložené komponenty už existují.
+- 9.6 Rozdělení chunků ponecháno.
+- 9.7 Licence třetích stran v buildu, zastaralé konfigurace odstraněny.
+- 9.8 Produkční build přes preview.
+- 9.9 Dockerfile Node → Nginx podle D-42.
+- 9.10 Nginx proxy, fallback, cache a CSP ověřeny v kontejneru.
+- 9.11 Částečně – image ověřen proti lokálnímu API, celá sestava Compose čeká na backend 7.2–7.5.
 
 ## Vlna 10 – Integrace, dokumentace a vydání · P0
 

@@ -298,13 +298,9 @@ function closeDetail() {
           width="70%"
           aria-hidden="true"
         />
-        <RouterLink
-          v-else
-          :to="routeTo.bookDetail(data.id, catalogQuery)"
-          @click="detailTrigger = $event.currentTarget"
-        >
+        <span v-else>
           {{ data.title }}
-        </RouterLink>
+        </span>
       </template>
     </Column>
     <Column

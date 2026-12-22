@@ -11,33 +11,49 @@ import { RouterLink, stringifyQuery, useRoute, useRouter } from 'vue-router'
 
 import BookListExport from '@/components/BookListExport.vue'
 import BookListPrint from '@/components/BookListPrint.vue'
-import { useNotification } from '@/composables/notification.composable'
-import type { BookDetail } from '@/model/dto/book-detail.response'
-import { useAuthStore } from '@/stores/auth.store'
 import ChevronRightIcon from '@/components/icons/ChevronRightIcon.vue'
 import ImportIcon from '@/components/icons/ImportIcon.vue'
 import PlusIcon from '@/components/icons/PlusIcon.vue'
+import { useNotification } from '@/composables/notification.composable'
 import { normalizeBooksQuery } from '@/helpers/books-query.helper'
+import { routeTo } from '@/helpers/route-target.helper'
+import type { BookDetail } from '@/model/dto/book-detail.response'
 import { bookListQuerySchema } from '@/model/dto/book-list.request'
 import { Route } from '@/router/route.enum'
-import { routeTo } from '@/helpers/route-target.helper'
+import { useAuthStore } from '@/stores/auth.store'
 import { useBooksStore } from '@/stores/books.store'
 
-const { t } = useI18n()
-const books = useBooksStore()
-const route = useRoute()
-const router = useRouter()
 const BookDetailDrawer = defineAsyncComponent(() => import('@/components/BookDetailDrawer.vue'))
 const BookCreateDrawer = defineAsyncComponent(() => import('@/components/BookCreateDrawer.vue'))
 const BookImportDialog = defineAsyncComponent(() => import('@/components/BookImportDialog.vue'))
-const auth = useAuthStore()
-const notification = useNotification()
+
+const toolbar = useTemplateRef('toolbar')
+const catalogHeading = useTemplateRef('catalogHeading')
 const createOpen = ref(false)
 const importOpen = ref(false)
-const toolbar = useTemplateRef('toolbar')
+const searchText = ref('')
+let searchTimer: number | undefined
+let detailTrigger: HTMLElement | null = null
+const capabilitiesRequest = new AbortController()
+
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+const booksStore = useBooksStore()
+const notification = useNotification()
+
+void booksStore.loadCapabilitiesAsync(capabilitiesRequest.signal)
+
+onUnmounted(() => {
+  capabilitiesRequest.abort()
+  window.clearTimeout(searchTimer)
+  booksStore.cancelCatalogRequest()
+  booksStore.clearDetail()
+})
 
 function reloadCatalog() {
-  void books.loadCatalogAsync(catalogQuery.value)
+  void booksStore.loadCatalogAsync(catalogQuery.value)
 }
 
 function bookCreated(book: BookDetail) {
@@ -48,9 +64,9 @@ function bookCreated(book: BookDetail) {
 // After a delete the current page may be empty; move to the last page that still has books.
 async function reloadAfterDeleteAsync() {
   closeDetail()
-  await books.loadCatalogAsync(catalogQuery.value)
-  const pagination = books.catalog?.pagination
-  if (pagination && books.catalog?.items.length === 0 && pagination.page > 1) {
+  await booksStore.loadCatalogAsync(catalogQuery.value)
+  const pagination = booksStore.catalog?.pagination
+  if (pagination && booksStore.catalog?.items.length === 0 && pagination.page > 1) {
     const page = Math.max(pagination.totalPages, 1)
     void router.replace(routeTo.books({ ...catalogQuery.value, page }))
   }
@@ -69,36 +85,6 @@ function closeImport() {
   importOpen.value = false
   focusAction('.import-button')
 }
-
-const capabilitiesRequest = new AbortController()
-void books.loadCapabilitiesAsync(capabilitiesRequest.signal)
-onUnmounted(() => capabilitiesRequest.abort())
-
-const catalogQuery = computed(() => normalizeBooksQuery(route.query))
-const parameters = computed(() => v.parse(bookListQuerySchema, catalogQuery.value))
-const pageSizes = computed(() => {
-  const sizes = [10, 20, 50, 100]
-  if (!sizes.includes(parameters.value.pageSize)) sizes.push(parameters.value.pageSize)
-  return sizes.sort((a, b) => a - b)
-})
-
-// Print and export work on the whole result, so they wait for results and a settled search.
-const listActionsDisabled = computed(
-  () =>
-    !books.catalog?.pagination.totalItems ||
-    searchText.value.trim() !== (catalogQuery.value.search ?? ''),
-)
-
-// While a page loads, placeholder rows keep the table height stable (capped to stay light).
-const showSkeleton = computed(() => books.catalogLoading && !books.catalog)
-const skeletonRows = computed(() =>
-  Array.from({ length: Math.min(parameters.value.pageSize, 10) }, (_, index) => ({
-    id: `skeleton-${index}`,
-  })),
-)
-
-const searchText = ref('')
-let searchTimer: number | undefined
 
 function scheduleSearch(value = '') {
   searchText.value = value
@@ -124,7 +110,46 @@ function changeSort(event: DataTableSortEvent) {
   void router.push(routeTo.books({ ...catalogQuery.value, page: 1, sortBy, sortDirection }))
 }
 
-let detailTrigger: HTMLElement | null = null
+function finishClosingDetail() {
+  if (bookId.value) return
+  booksStore.clearDetail()
+  const target = detailTrigger?.isConnected ? detailTrigger : catalogHeading.value
+  target?.focus({ preventScroll: true })
+}
+
+function closeDetail() {
+  if (!bookId.value) return
+  const catalog = routeTo.books(catalogQuery.value)
+  if (router.options.history.state.back === router.resolve(catalog).fullPath) {
+    router.back()
+  } else {
+    void router.replace(catalog)
+  }
+}
+
+const catalogQuery = computed(() => normalizeBooksQuery(route.query))
+const parameters = computed(() => v.parse(bookListQuerySchema, catalogQuery.value))
+const bookId = computed(() => (route.name === Route.BookDetail ? route.params.id : undefined))
+const pageSizes = computed(() => {
+  const sizes = [10, 20, 50, 100]
+  if (!sizes.includes(parameters.value.pageSize)) sizes.push(parameters.value.pageSize)
+  return sizes.sort((a, b) => a - b)
+})
+
+// Print and export work on the whole result, so they wait for results and a settled search.
+const listActionsDisabled = computed(
+  () =>
+    !booksStore.catalog?.pagination.totalItems ||
+    searchText.value.trim() !== (catalogQuery.value.search ?? ''),
+)
+
+// While a page loads, placeholder rows keep the table height stable (capped to stay light).
+const showSkeleton = computed(() => booksStore.catalogLoading && !booksStore.catalog)
+const skeletonRows = computed(() =>
+  Array.from({ length: Math.min(parameters.value.pageSize, 10) }, (_, index) => ({
+    id: `skeleton-${index}`,
+  })),
+)
 
 watch(
   catalogQuery,
@@ -143,36 +168,11 @@ watch(
     // Only the catalog parameters matter when opening or closing a detail.
     if (!previous || stringifyQuery(previous) !== key) {
       detailTrigger = null
-      void books.loadCatalogAsync(query)
+      void booksStore.loadCatalogAsync(query)
     }
   },
   { immediate: true },
 )
-onUnmounted(() => {
-  window.clearTimeout(searchTimer)
-  books.cancelCatalogRequest()
-  books.clearDetail()
-})
-
-const bookId = computed(() => (route.name === Route.BookDetail ? route.params.id : undefined))
-const catalogHeading = useTemplateRef('catalogHeading')
-
-function finishClosingDetail() {
-  if (bookId.value) return
-  books.clearDetail()
-  const target = detailTrigger?.isConnected ? detailTrigger : catalogHeading.value
-  target?.focus({ preventScroll: true })
-}
-
-function closeDetail() {
-  if (!bookId.value) return
-  const catalog = routeTo.books(catalogQuery.value)
-  if (router.options.history.state.back === router.resolve(catalog).fullPath) {
-    router.back()
-  } else {
-    void router.replace(catalog)
-  }
-}
 </script>
 
 <template>
@@ -204,7 +204,7 @@ function closeDetail() {
         :query="catalogQuery"
         :disabled="listActionsDisabled"
       />
-      <template v-if="auth.verifiedUser">
+      <template v-if="authStore.verifiedUser">
         <Button
           v-tooltip.bottom="t('bookImport.open')"
           class="import-button"
@@ -218,15 +218,15 @@ function closeDetail() {
           </template>
         </Button>
         <BookListExport
-          v-if="books.capabilities?.export.enabled"
+          v-if="booksStore.capabilities?.export.enabled"
           :query="catalogQuery"
-          :total-items="books.catalog?.pagination.totalItems ?? 0"
+          :total-items="booksStore.catalog?.pagination.totalItems ?? 0"
           :disabled="listActionsDisabled"
         />
       </template>
     </div>
     <Button
-      v-if="auth.verifiedUser"
+      v-if="authStore.verifiedUser"
       class="add-button"
       :label="t('bookForm.add')"
       aria-haspopup="dialog"
@@ -238,13 +238,13 @@ function closeDetail() {
     </Button>
   </div>
   <p
-    v-if="books.catalog"
+    v-if="booksStore.catalog"
     role="status"
   >
-    {{ t('books.results', { count: books.catalog.pagination.totalItems }) }}
+    {{ t('books.results', { count: booksStore.catalog.pagination.totalItems }) }}
   </p>
   <span
-    v-if="books.catalogLoading"
+    v-if="booksStore.catalogLoading"
     class="visually-hidden"
     role="status"
   >
@@ -252,15 +252,15 @@ function closeDetail() {
   </span>
   <DataTable
     lazy
-    :paginator="Boolean(books.catalog?.items.length)"
+    :paginator="Boolean(booksStore.catalog?.items.length)"
     data-key="id"
-    :value="showSkeleton ? skeletonRows : books.catalog?.items"
-    :aria-busy="books.catalogLoading"
+    :value="showSkeleton ? skeletonRows : booksStore.catalog?.items"
+    :aria-busy="booksStore.catalogLoading"
     :table-props="{ 'aria-label': t('navigation.books') }"
     :first="(parameters.page - 1) * parameters.pageSize"
     :rows="parameters.pageSize"
     :rows-per-page-options="pageSizes"
-    :total-records="books.catalog?.pagination.totalItems ?? 0"
+    :total-records="booksStore.catalog?.pagination.totalItems ?? 0"
     :sort-field="parameters.sortBy"
     :sort-order="parameters.sortDirection === 'asc' ? 1 : -1"
     paginator-template="PrevPageLink CurrentPageReport NextPageLink RowsPerPageDropdown"
@@ -269,17 +269,17 @@ function closeDetail() {
     @sort="changeSort"
   >
     <template #empty>
-      <div v-if="books.catalogFailed">
+      <div v-if="booksStore.catalogFailed">
         <span role="alert">{{ t('books.catalogError') }}</span>
         <Button
           :label="t('common.retry')"
           variant="text"
-          @click="books.loadCatalogAsync(catalogQuery)"
+          @click="booksStore.loadCatalogAsync(catalogQuery)"
         />
       </div>
-      <template v-else-if="books.catalog">
+      <template v-else-if="booksStore.catalog">
         <RouterLink
-          v-if="books.catalog.pagination.totalItems > 0"
+          v-if="booksStore.catalog.pagination.totalItems > 0"
           :to="routeTo.books({ ...catalogQuery, page: undefined })"
         >
           {{ t('books.firstPage') }}
@@ -370,7 +370,7 @@ function closeDetail() {
     @closed="closeImport"
   />
   <BookDetailDrawer
-    v-if="bookId || books.detail"
+    v-if="bookId || booksStore.detail"
     :id="bookId"
     @close="closeDetail"
     @changed="reloadCatalog"

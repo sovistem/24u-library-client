@@ -18,13 +18,15 @@ import {
   type BookFormErrors,
 } from '@/model/localData/book-form.data'
 
-const props = defineProps<{
+interface Props {
   book?: BookDetail
   submitLabel: string
   save: (book: BookWriteRequest) => Promise<unknown>
-}>()
+}
+
+const props = defineProps<Props>()
+
 const emit = defineEmits<{ cancel: []; saved: [] }>()
-const { t } = useI18n()
 
 const form = useTemplateRef('form')
 const data = ref(new BookFormLocalData(props.book))
@@ -32,14 +34,11 @@ const submitted = ref(false)
 const submitting = ref(false)
 const serverErrors = ref<BookFormErrors>({})
 const formError = ref<string | null>(null)
-const validation = computed(() => data.value.parse())
-const errors = computed<BookFormErrors>(() => ({
-  ...serverErrors.value,
-  ...(submitted.value ? validation.value.errors : {}),
-}))
 const maxYear = currentUtcYear()
 
-const error = (field: keyof BookFormErrors) => {
+const { t } = useI18n()
+
+function error(field: keyof BookFormErrors) {
   const key = errors.value[field]
   return key ? t(key) : undefined
 }
@@ -103,6 +102,12 @@ function clearServerError(field: keyof BookFormErrors) {
   if (!serverErrors.value[field]) return
   serverErrors.value = { ...serverErrors.value, [field]: undefined }
 }
+
+const validation = computed(() => data.value.parse())
+const errors = computed<BookFormErrors>(() => ({
+  ...serverErrors.value,
+  ...(submitted.value ? validation.value.errors : {}),
+}))
 
 defineExpose({
   get dirty() {

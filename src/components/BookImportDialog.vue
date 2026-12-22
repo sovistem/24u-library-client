@@ -9,22 +9,6 @@ import type { BookImportResult } from '@/model/dto/book-import.response'
 import { useAuthStore } from '@/stores/auth.store'
 import { useBooksStore } from '@/stores/books.store'
 
-const emit = defineEmits<{ imported: []; closed: [] }>()
-const { t, n, te } = useI18n()
-const auth = useAuthStore()
-const books = useBooksStore()
-const inputId = useId()
-const hintId = inputId + '-hint'
-
-const visible = ref(true)
-const file = ref<File | null>(null)
-const fileError = ref<string | null>(null)
-const checking = ref(false)
-const importing = ref(false)
-const failure = ref<string | null>(null)
-const result = ref<BookImportResult | null>(null)
-const limits = computed(() => books.capabilities?.import ?? null)
-
 const fieldLabels: Record<string, string> = {
   title: 'books.title',
   'author.givenNames': 'bookForm.givenNames',
@@ -36,9 +20,31 @@ const fieldLabels: Record<string, string> = {
   book: 'bookImport.item',
 }
 
-const fieldLabel = (path: string) => (fieldLabels[path] ? t(fieldLabels[path]) : path)
-const codeLabel = (code: string) =>
-  te(`bookImport.codes.${code}`) ? t(`bookImport.codes.${code}`) : t('bookImport.codes.other')
+const emit = defineEmits<{ imported: []; closed: [] }>()
+
+const visible = ref(true)
+const file = ref<File | null>(null)
+const fileError = ref<string | null>(null)
+const checking = ref(false)
+const importing = ref(false)
+const failure = ref<string | null>(null)
+const result = ref<BookImportResult | null>(null)
+
+const { t, n, te } = useI18n()
+const authStore = useAuthStore()
+const booksStore = useBooksStore()
+const inputId = useId()
+const hintId = inputId + '-hint'
+
+function fieldLabel(path: string) {
+  return fieldLabels[path] ? t(fieldLabels[path]) : path
+}
+
+function codeLabel(code: string) {
+  return te(`bookImport.codes.${code}`)
+    ? t(`bookImport.codes.${code}`)
+    : t('bookImport.codes.other')
+}
 
 function formatSize(bytes: number) {
   return n(bytes / (1024 * 1024), { maximumFractionDigits: 1 }) + ' MB'
@@ -116,7 +122,7 @@ async function importAsync() {
   importing.value = true
   failure.value = null
   try {
-    result.value = await books.importBooksAsync(file.value)
+    result.value = await booksStore.importBooksAsync(file.value)
     if (result.value.importedItems > 0) emit('imported')
   } catch (error) {
     failure.value = describeFailure(error)
@@ -125,8 +131,10 @@ async function importAsync() {
   }
 }
 
+const limits = computed(() => booksStore.capabilities?.import ?? null)
+
 watch(
-  () => auth.verifiedUser,
+  () => authStore.verifiedUser,
   (user) => {
     if (!user) visible.value = false
   },

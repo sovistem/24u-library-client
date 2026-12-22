@@ -2,7 +2,7 @@ import { ValiError } from 'valibot'
 import { describe, expect, it } from 'vitest'
 
 import { AnonymousApi } from '@/api/api'
-import { getBooksAsync } from '@/api/services/books.service'
+import { createBooksService } from '@/api/services/books.service'
 
 import { mockAxiosAdapter } from './axios-adapter.helper'
 
@@ -20,7 +20,9 @@ describe('GET /api/books', () => {
   it('uses catalog defaults and accepts an empty page', async () => {
     const data = { items: [], pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 } }
     request.mockResolvedValue({ status: 200, data })
-    await expect(getBooksAsync(new AnonymousApi(origin))).resolves.toEqual(data)
+    await expect(createBooksService(new AnonymousApi(origin)).getBooksAsync()).resolves.toEqual(
+      data,
+    )
     expect(request).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         method: 'get',
@@ -44,7 +46,9 @@ describe('GET /api/books', () => {
       pagination: { page: 2, pageSize: 100, totalItems: 101, totalPages: 2 },
     }
     request.mockResolvedValue({ status: 200, data })
-    await expect(getBooksAsync(new AnonymousApi(origin), query, { signal })).resolves.toEqual(data)
+    await expect(
+      createBooksService(new AnonymousApi(origin)).getBooksAsync(query, { signal }),
+    ).resolves.toEqual(data)
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
         params: { ...query, search: 'Duna & Čapek' },
@@ -56,7 +60,9 @@ describe('GET /api/books', () => {
   it.each([{ page: 0 }, { pageSize: 101 }, { search: '📖'.repeat(256) }])(
     'rejects invalid parameters before dispatch',
     async (query) => {
-      await expect(getBooksAsync(new AnonymousApi(origin), query)).rejects.toBeInstanceOf(ValiError)
+      await expect(
+        createBooksService(new AnonymousApi(origin)).getBooksAsync(query),
+      ).rejects.toBeInstanceOf(ValiError)
       expect(request).not.toHaveBeenCalled()
     },
   )
@@ -66,11 +72,13 @@ describe('GET /api/books', () => {
     const pagination = { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
     const data = { items: [{ ...book, rating: null }], pagination }
     request.mockResolvedValueOnce({ status: 200, data })
-    await expect(getBooksAsync(api)).resolves.toEqual(data)
+    await expect(createBooksService(api).getBooksAsync()).resolves.toEqual(data)
     request.mockResolvedValueOnce({
       status: 200,
       data: { items: [{ ...book, rating: 4.2 }], pagination },
     })
-    await expect(getBooksAsync(api)).rejects.toMatchObject({ kind: 'invalidResponse' })
+    await expect(createBooksService(api).getBooksAsync()).rejects.toMatchObject({
+      kind: 'invalidResponse',
+    })
   })
 })

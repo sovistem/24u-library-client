@@ -17,41 +17,38 @@ import { useAuthStore } from '@/stores/auth.store'
 import { useBooksStore } from '@/stores/books.store'
 
 const BookForm = defineAsyncComponent(() => import('@/components/BookForm.vue'))
-const props = defineProps<{ id?: string }>()
+
+interface Props {
+  id?: string
+}
+
+const props = defineProps<Props>()
+
 const emit = defineEmits<{ close: []; closed: []; changed: []; deleted: [] }>()
-const { t, n } = useI18n()
-const auth = useAuthStore()
-const books = useBooksStore()
-const confirm = useConfirmation()
-const notification = useNotification()
+
 const form = useTemplateRef('form')
 const header = useTemplateRef('header')
-const focusEditButton = () => header.value?.querySelector<HTMLElement>('.edit-button')?.focus()
 const editing = ref(false)
 const deleting = ref(false)
 
-const book = computed(() => (books.detail?.status === 'ready' ? books.detail.book : null))
-const canManage = computed(() => Boolean(auth.verifiedUser && book.value))
+const { t, n } = useI18n()
+const authStore = useAuthStore()
+const booksStore = useBooksStore()
+const confirm = useConfirmation()
+const confirmDiscard = useDiscardConfirmation()
+const notification = useNotification()
 
 useUnsavedChanges(() => editing.value && Boolean(form.value?.dirty))
 
-function loadDetail() {
-  editing.value = false
-  if (props.id) void books.loadDetailAsync(props.id)
-  else books.cancelDetailRequest()
+function focusEditButton() {
+  header.value?.querySelector<HTMLElement>('.edit-button')?.focus()
 }
 
-watch(() => props.id, loadDetail, { immediate: true })
-
-// Logout drops the admin form; the public detail stays visible.
-watch(
-  () => auth.verifiedUser,
-  (user) => {
-    if (!user) editing.value = false
-  },
-)
-
-const confirmDiscard = useDiscardConfirmation()
+function loadDetail() {
+  editing.value = false
+  if (props.id) void booksStore.loadDetailAsync(props.id)
+  else booksStore.cancelDetailRequest()
+}
 
 async function leaveEditingAsync() {
   if (form.value?.submitting) return false
@@ -67,9 +64,9 @@ async function requestCloseAsync() {
   emit('close')
 }
 
-const saveAsync = async (changes: BookWriteRequest) => {
+async function saveAsync(changes: BookWriteRequest) {
   if (!book.value) return
-  await books.updateBookAsync(book.value.id, changes)
+  await booksStore.updateBookAsync(book.value.id, changes)
 }
 
 async function finishSavingAsync() {
@@ -94,7 +91,7 @@ async function deleteAsync() {
 
   deleting.value = true
   try {
-    await books.deleteBookAsync(current.id)
+    await booksStore.deleteBookAsync(current.id)
     notification.showSuccess(t('bookDelete.done', { title: current.title }))
     emit('deleted')
   } catch (error) {
@@ -111,6 +108,19 @@ async function deleteAsync() {
     deleting.value = false
   }
 }
+
+const book = computed(() => (booksStore.detail?.status === 'ready' ? booksStore.detail.book : null))
+const canManage = computed(() => Boolean(authStore.verifiedUser && book.value))
+
+watch(() => props.id, loadDetail, { immediate: true })
+
+// Logout drops the admin form; the public detail stays visible.
+watch(
+  () => authStore.verifiedUser,
+  (user) => {
+    if (!user) editing.value = false
+  },
+)
 </script>
 
 <template>
@@ -161,7 +171,7 @@ async function deleteAsync() {
       </div>
     </template>
     <BookForm
-      v-if="editing && book && auth.verifiedUser"
+      v-if="editing && book && authStore.verifiedUser"
       ref="form"
       :key="book.id"
       :book="book"
@@ -171,12 +181,12 @@ async function deleteAsync() {
       @saved="finishSavingAsync"
     />
     <p
-      v-else-if="books.detail?.status === 'missing'"
+      v-else-if="booksStore.detail?.status === 'missing'"
       role="status"
     >
       {{ t('books.notFound') }}
     </p>
-    <template v-else-if="books.detail?.status === 'error'">
+    <template v-else-if="booksStore.detail?.status === 'error'">
       <p role="alert">{{ t('books.loadError') }}</p>
       <button
         type="button"

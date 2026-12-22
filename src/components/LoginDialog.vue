@@ -9,15 +9,15 @@ import { LoginLocalData } from '@/model/localData/login-form.data'
 import { useAuthStore } from '@/stores/auth.store'
 
 const emit = defineEmits<{ closed: [] }>()
-const visible = ref(true)
-const auth = useAuthStore()
+
 const form = useTemplateRef('form')
+const visible = ref(true)
 const login = ref(new LoginLocalData())
 const submitted = ref(false)
 const submitting = ref(false)
 const failed = ref(false)
-const validation = computed(() => login.value.parse())
-const errors = computed(() => (submitted.value ? validation.value.errors : {}))
+
+const authStore = useAuthStore()
 
 async function submitAsync() {
   if (submitting.value) return
@@ -32,7 +32,7 @@ async function submitAsync() {
 
   submitting.value = true
   try {
-    if (await auth.loginAsync(() => credentials)) visible.value = false
+    if (await authStore.loginAsync(() => credentials)) visible.value = false
     else failed.value = true
   } catch {
     failed.value = true
@@ -47,6 +47,9 @@ async function submitAsync() {
     form.value?.querySelector<HTMLInputElement>('input[type="password"]')?.focus()
   }
 }
+
+const validation = computed(() => login.value.parse())
+const errors = computed(() => (submitted.value ? validation.value.errors : {}))
 </script>
 
 <template>

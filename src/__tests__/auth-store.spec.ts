@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createApp } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { AnonymousApi, anonymousApiKey } from '@/api/api'
+import { AnonymousApi, anonymousApiKey, type AuthenticatedApi } from '@/api/api'
 import {
   accessTokenStorageKey,
   clearAccessToken,
@@ -12,9 +12,12 @@ import {
   saveAccessToken,
 } from '@/helpers/access-token.helper'
 import { ApiError } from '@/api/api-error.class'
-import { getCurrentUserAsync } from '@/api/services/auth.service'
+import { createAccountService } from '@/api/services/auth.service'
 import { useAuthStore } from '@/stores/auth.store'
 import { mockAxiosAdapter } from './axios-adapter.helper'
+
+const getCurrentUserAsync = (api: AuthenticatedApi) =>
+  createAccountService(api).getCurrentUserAsync()
 
 const request = mockAxiosAdapter()
 const user = {

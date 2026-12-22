@@ -3,73 +3,71 @@ import Button from 'primevue/button'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import PrintIcon from '@/components/icons/PrintIcon.vue'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { BookListItem } from '@/model/dto/book-list.response'
 import { useBooksStore } from '@/stores/books.store'
-import PrintIcon from "@/components/icons/PrintIcon.vue";
 
 interface Props {
-  query: BooksQuery,
+  query: BooksQuery
   disabled: boolean
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
-onBeforeUnmount(resetPrint);
+const items = shallowRef<BookListItem[]>([])
+const loading = ref(false)
+const message = ref('')
+let requestAbortController: AbortController | undefined
 
-const { t } = useI18n();
-const booksStore = useBooksStore();
-const items = shallowRef<BookListItem[]>([]);
-const loading = ref(false);
-const message = ref('');
-let requestAbortController: AbortController | undefined;
+const { t } = useI18n()
+const booksStore = useBooksStore()
+
+onBeforeUnmount(resetPrint)
 
 function resetPrint() {
-  window.removeEventListener('afterprint', resetPrint);
-  requestAbortController?.abort();
-  requestAbortController = undefined;
-  loading.value = false;
-  items.value = [];
-  message.value = '';
+  window.removeEventListener('afterprint', resetPrint)
+  requestAbortController?.abort()
+  requestAbortController = undefined
+  loading.value = false
+  items.value = []
+  message.value = ''
 }
 
 async function printAsync() {
-  if (loading.value || props.disabled)
-    return;
+  if (loading.value || props.disabled) return
 
-  requestAbortController = new AbortController();
-  const { signal } = requestAbortController;
+  requestAbortController = new AbortController()
+  const { signal } = requestAbortController
 
   loading.value = true
   message.value = ''
 
   try {
     const result = await booksStore.loadPrintBooksAsync(props.query, signal)
-    if (signal.aborted)
-      return;
+    if (signal.aborted) return
 
     if (!result.length) {
-      resetPrint();
-      message.value = t('books.printEmpty');
-      return;
+      resetPrint()
+      message.value = t('books.printEmpty')
+      return
     }
 
-    items.value = result;
-    await nextTick();
-    if (signal.aborted)
-      return;
+    items.value = result
+    await nextTick()
+    if (signal.aborted) return
 
-    window.addEventListener('afterprint', resetPrint, { once: true });
-    window.print();
+    window.addEventListener('afterprint', resetPrint, { once: true })
+    window.print()
   } catch {
     if (!signal.aborted) {
-      resetPrint();
-      message.value = t('books.printError');
+      resetPrint()
+      message.value = t('books.printError')
     }
   }
 }
 
-watch(() => [props.query, props.disabled], resetPrint);
+watch(() => [props.query, props.disabled], resetPrint)
 </script>
 
 <template>

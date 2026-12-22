@@ -3,12 +3,7 @@ import { computed, inject, onScopeDispose, ref } from 'vue'
 
 import { anonymousApiKey, AuthenticatedApi } from '@/api/api'
 import { ApiError } from '@/api/api-error.class'
-import {
-  getCurrentUserAsync,
-  loginAsync as requestLoginAsync,
-  logoutAsync as requestLogoutAsync,
-  refreshAsync,
-} from '@/api/services/auth.service'
+import { createAccountService, createAuthService } from '@/api/services/auth.service'
 import {
   type AccessTokenRecord,
   accessTokenStorageKey,
@@ -31,6 +26,7 @@ export type LogoutResult = 'signedOut' | 'conflict' | 'unconfirmed'
 export const useAuthStore = defineStore('auth', () => {
   const api = inject(anonymousApiKey)
   if (!api) throw new Error('Missing anonymous API')
+  const authService = createAuthService(api)
 
   const state = ref<AuthState>({ status: 'initializing' })
   const verifiedUser = computed(() =>
@@ -56,7 +52,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const verifyAsync = async (access: AccessTokenRecord) => {
     try {
-      const user = await getCurrentUserAsync(apiFor(access.accessToken))
+      const user = await createAccountService(apiFor(access.accessToken)).getCurrentUserAsync()
       if (access.expiresAt <= Date.now()) return false
       state.value = { status: 'authenticated', user, access }
       return true
@@ -73,7 +69,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const issuedAt = Date.now()
-      const token = await refreshAsync(api)
+      const token = await authService.refreshAsync()
       const access = saveAccessToken(token.accessToken, token.expiresIn, issuedAt)
       if (access && (await verifyAsync(access))) return
     } catch (error) {
@@ -96,7 +92,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const performLoginAsync = async (getCredentials: () => LoginRequest) => {
     const issuedAt = Date.now()
-    const token = await requestLoginAsync(api, getCredentials())
+    const token = await authService.loginAsync(getCredentials())
     const access = saveAccessToken(token.accessToken, token.expiresIn, issuedAt)
     state.value = { status: 'initializing' }
     try {
@@ -123,7 +119,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const issuedAt = Date.now()
-      const token = await refreshAsync(api)
+      const token = await authService.refreshAsync()
       // Logout or another identity may have replaced the session while waiting.
       if (state.value !== current)
         return state.value.status === 'authenticated' ? 'refreshed' : 'signedOut'
@@ -193,7 +189,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     try {
-      await requestLogoutAsync(apiFor(current.access.accessToken))
+      await createAuthService(apiFor(current.access.accessToken)).logoutAsync()
     } catch (error) {
       // A conflict leaves the server session untouched. A missing response is not proof of logout.
       if (ApiError.matches(error, 409, 'AUTH_SESSION_CONFLICT')) return 'conflict'
@@ -229,7 +225,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     // The record may belong to another identity, so verify it before showing anything new.
     try {
-      const user = await getCurrentUserAsync(apiFor(stored.accessToken))
+      const user = await createAccountService(apiFor(stored.accessToken)).getCurrentUserAsync()
       const latest = readAccessToken()
       if (latest?.accessToken !== stored.accessToken || stored.expiresAt <= Date.now()) return
       state.value = { status: 'authenticated', user, access: stored }

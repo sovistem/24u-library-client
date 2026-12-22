@@ -8,17 +8,22 @@ import StarIcon from '@/components/icons/StarIcon.vue'
 // Star rating from 0.5 to 5 in half steps; null means unrated. Works as one ARIA slider.
 // Attributes such as id, aria-label and aria-describedby go to the slider itself.
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ disabled?: boolean; invalid?: boolean }>()
-const model = defineModel<number | null>({ required: true })
-const { t, n } = useI18n()
 
 const step = 0.5
 const max = 5
+
+interface Props {
+  disabled?: boolean
+  invalid?: boolean
+}
+
+const props = defineProps<Props>()
+
+const model = defineModel<number | null>({ required: true })
+
 const preview = ref<number | null>(null)
-const shown = computed(() => preview.value ?? model.value ?? 0)
-const valueText = computed(() =>
-  model.value === null ? t('books.unrated') : t('books.ratingValue', { value: n(model.value) }),
-)
+
+const { t, n } = useI18n()
 
 function set(value: number | null) {
   if (props.disabled) return
@@ -49,6 +54,11 @@ function onKeydown(event: KeyboardEvent) {
   event.preventDefault()
   set(next())
 }
+
+const shown = computed(() => preview.value ?? model.value ?? 0)
+const valueText = computed(() =>
+  model.value === null ? t('books.unrated') : t('books.ratingValue', { value: n(model.value) }),
+)
 </script>
 
 <template>

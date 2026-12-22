@@ -6,6 +6,10 @@ import { apiOriginSchema } from '@/externalconfig'
 import { accessTokenSchema } from '@/model/dto/token.response'
 import { ApiError } from './api-error.class'
 
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
 export type RequestOptions = {
   signal?: AbortSignal
   timeout?: number
@@ -16,14 +20,36 @@ type GetOptions = RequestOptions & {
   // File downloads arrive as a Blob; Problem Details errors are decoded from it.
   responseType?: 'blob'
 }
-type AuthPostOptions = RequestOptions & { body?: unknown }
+
 type WriteOptions = RequestOptions & { body?: unknown }
-type ProtectedWritePath = '/api/books' | '/api/books/import' | `/api/books/${string}`
-const authPostPaths = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'] as const
+
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+type AuthPostPath = (typeof authPostPaths)[number]
+
+type ProtectedWritePath = '/api/books' | '/api/books/import' | `/api/books/${string}`
+
+/** What a single request is allowed to send, derived from its method and path. */
+type RequestPolicy = {
+  isAuthPost: boolean
+  sendsBearer: boolean
+  sendsBody: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Endpoint rules
+// ---------------------------------------------------------------------------
+
+const DEFAULT_TIMEOUT_MS = 30000
+
+const authPostPaths = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'] as const
 
 const bookIdPath =
   /^\/api\/books\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function isAuthPostPath(path: string): path is AuthPostPath {
+  return authPostPaths.some((allowed) => allowed === path)
+}
 
 // Protected endpoints per API_DESIGN.md; public reads never carry the access token.
 export function acceptsBearer(method: HttpMethod, path: string): boolean {
@@ -38,6 +64,34 @@ export function acceptsBearer(method: HttpMethod, path: string): boolean {
   }
 }
 
+function defaultExpectedStatus(path: string) {
+  return path === '/api/auth/logout' ? 204 : 200
+}
+
+// ---------------------------------------------------------------------------
+// Response helpers
+// ---------------------------------------------------------------------------
+
+function toTransportError(error: unknown): unknown {
+  if (axios.isCancel(error)) return new ApiError('cancelled')
+  if (!axios.isAxiosError(error)) return error
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return new ApiError('timeout')
+  return new ApiError('network')
+}
+
+async function decodeErrorBody(data: unknown) {
+  if (!(data instanceof Blob)) return data
+  try {
+    return JSON.parse(await data.text()) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Clients
+// ---------------------------------------------------------------------------
+
 export class Api {
   readonly apiOrigin: string
   private readonly client: AxiosInstance
@@ -49,11 +103,12 @@ export class Api {
   constructor(apiOrigin: string) {
     const origin = v.safeParse(apiOriginSchema, apiOrigin)
     if (!origin.success) throw new Error('Invalid API origin')
+
     this.apiOrigin = origin.output
     this.client = axios.create({
       baseURL: this.apiOrigin,
       allowAbsoluteUrls: false,
-      timeout: 30000,
+      timeout: DEFAULT_TIMEOUT_MS,
       validateStatus: () => true,
     })
   }
@@ -67,13 +122,11 @@ export class Api {
   }
 
   async postAuthAsync<Output>(
-    path: (typeof authPostPaths)[number],
+    path: AuthPostPath,
     schema: v.GenericSchema<unknown, Output>,
-    options: AuthPostOptions = {},
+    options: WriteOptions = {},
   ) {
-    if (!authPostPaths.some((allowed) => allowed === path)) {
-      throw new Error('Invalid authentication endpoint')
-    }
+    if (!isAuthPostPath(path)) throw new Error('Invalid authentication endpoint')
     return this.requestAsync('POST', path, schema, options)
   }
 
@@ -82,61 +135,68 @@ export class Api {
     path: string,
     schema: v.GenericSchema<unknown, Output>,
     options: GetOptions & WriteOptions,
-    expectedStatus?: number,
+    expectedStatus = defaultExpectedStatus(path),
   ): Promise<Output> {
-    const target = new URL(path, this.apiOrigin)
-    if (!path.startsWith('/api/') || target.origin !== this.apiOrigin || target.pathname !== path) {
-      throw new Error('Invalid API path')
-    }
-
-    const isAuthPost = method === 'POST' && authPostPaths.some((allowed) => allowed === path)
-    const authorization = this.authorization
-    // Book writes exist only as Bearer requests; anonymous clients cannot reach them at all.
-    const isProtectedWrite = method !== 'GET' && !isAuthPost && acceptsBearer(method, path)
-    if (method !== 'GET' && !isAuthPost && !(isProtectedWrite && authorization)) {
-      throw new Error('Invalid write endpoint')
-    }
-    const headers: Record<string, string> = {}
-    if (isAuthPost) headers['X-CSRF-Protection'] = '1'
-    if (authorization && acceptsBearer(method, path)) headers.Authorization = authorization
+    this.assertSameOriginApiPath(path)
+    const policy = this.resolvePolicy(method, path)
 
     const response = await this.client
       .request<unknown>({
         method,
         url: path,
-        headers,
-        withCredentials: isAuthPost,
+        headers: this.buildHeaders(policy),
+        withCredentials: policy.isAuthPost,
         params: options.params,
-        data: path === '/api/auth/login' || isProtectedWrite ? options.body : undefined,
+        data: policy.sendsBody ? options.body : undefined,
         signal: options.signal,
         timeout: options.timeout,
         responseType: options.responseType ?? 'json',
       })
       .catch((error: unknown) => {
-        if (axios.isCancel(error)) throw new ApiError('cancelled')
-        if (!axios.isAxiosError(error)) throw error
-        if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-          throw new ApiError('timeout')
-        }
-        throw new ApiError('network')
+        throw toTransportError(error)
       })
 
     const { status, data } = response
-    expectedStatus ??= path === '/api/auth/logout' ? 204 : 200
     if (status !== expectedStatus) throw ApiError.fromResponse(status, await decodeErrorBody(data))
 
     const result = v.safeParse(schema, status === 204 ? undefined : data)
     if (!result.success) throw new ApiError('invalidResponse', status)
     return result.output
   }
-}
 
-async function decodeErrorBody(data: unknown) {
-  if (!(data instanceof Blob)) return data
-  try {
-    return JSON.parse(await data.text()) as unknown
-  } catch {
-    return undefined
+  /** Rejects anything that would leave `/api/` on our own origin (e.g. `..` or `//host`). */
+  private assertSameOriginApiPath(path: string) {
+    const target = new URL(path, this.apiOrigin)
+    const isSafe =
+      path.startsWith('/api/') && target.origin === this.apiOrigin && target.pathname === path
+    if (!isSafe) throw new Error('Invalid API path')
+  }
+
+  /**
+   * Book writes exist only as Bearer requests; anonymous clients cannot reach them at all.
+   * The only other non-GET requests allowed are the auth endpoints.
+   */
+  private resolvePolicy(method: HttpMethod, path: string): RequestPolicy {
+    const isAuthPost = method === 'POST' && isAuthPostPath(path)
+    const isProtectedWrite = method !== 'GET' && !isAuthPost && acceptsBearer(method, path)
+    const hasToken = Boolean(this.authorization)
+
+    if (method !== 'GET' && !isAuthPost && !(isProtectedWrite && hasToken)) {
+      throw new Error('Invalid write endpoint')
+    }
+
+    return {
+      isAuthPost,
+      sendsBearer: hasToken && acceptsBearer(method, path),
+      sendsBody: path === '/api/auth/login' || isProtectedWrite,
+    }
+  }
+
+  private buildHeaders(policy: RequestPolicy) {
+    const headers: Record<string, string> = {}
+    if (policy.isAuthPost) headers['X-CSRF-Protection'] = '1'
+    if (policy.sendsBearer && this.authorization) headers.Authorization = this.authorization
+    return headers
   }
 }
 

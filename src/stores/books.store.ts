@@ -2,17 +2,8 @@ import { defineStore } from 'pinia'
 import { inject, ref } from 'vue'
 
 import { anonymousApiKey } from '@/api/api'
-import {
-  createBookAsync as requestCreateBookAsync,
-  deleteBookAsync as requestDeleteBookAsync,
-  getBookAsync,
-  getBooksAsync,
-  getBooksForPrintAsync,
-  exportBooksAsync as requestExportBooksAsync,
-  importBooksAsync as requestImportBooksAsync,
-  updateBookAsync as requestUpdateBookAsync,
-} from '@/api/services/books.service'
-import { getCapabilitiesAsync } from '@/api/services/capabilities.service'
+import { createBooksAdminService, createBooksService } from '@/api/services/books.service'
+import { createCapabilitiesService } from '@/api/services/capabilities.service'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { BookList } from '@/model/dto/book-list.response'
@@ -26,6 +17,8 @@ type BookDetailState =
 export const useBooksStore = defineStore('books', () => {
   const api = inject(anonymousApiKey)
   if (!api) throw new Error('Missing anonymous API')
+  const booksService = createBooksService(api)
+  const capabilitiesService = createCapabilitiesService(api)
 
   const auth = useAuthStore()
   const capabilities = ref<Capabilities | null>(null)
@@ -41,7 +34,7 @@ export const useBooksStore = defineStore('books', () => {
     capabilities.value = null
     capabilitiesFailed.value = false
     try {
-      const result = await getCapabilitiesAsync(api, { signal })
+      const result = await capabilitiesService.getCapabilitiesAsync({ signal })
       if (!signal.aborted) capabilities.value = result
     } catch {
       if (!signal.aborted) capabilitiesFailed.value = true
@@ -62,7 +55,7 @@ export const useBooksStore = defineStore('books', () => {
     catalogLoading.value = true
     catalogFailed.value = false
     try {
-      const result = await getBooksAsync(api, query, { signal })
+      const result = await booksService.getBooksAsync(query, { signal })
       if (!signal.aborted) catalog.value = result
     } catch {
       if (!signal.aborted) catalogFailed.value = true
@@ -75,7 +68,7 @@ export const useBooksStore = defineStore('books', () => {
   }
 
   const loadPrintBooksAsync = (query: BooksQuery, signal: AbortSignal) =>
-    getBooksForPrintAsync(api, query, { signal })
+    booksService.getBooksForPrintAsync(query, { signal })
 
   function cancelDetailRequest() {
     detailRequest?.abort()
@@ -93,7 +86,7 @@ export const useBooksStore = defineStore('books', () => {
     const { signal } = detailRequest
     detail.value = { status: 'loading' }
     try {
-      const book = await getBookAsync(api, id, { signal })
+      const book = await booksService.getBookAsync(id, { signal })
       if (signal.aborted) return
       detail.value = book ? { status: 'ready', book } : { status: 'missing' }
     } catch {
@@ -104,13 +97,18 @@ export const useBooksStore = defineStore('books', () => {
   }
 
   // Writes go through the auth store so a rejected token gets one safe refresh and repeat.
+  const runAdminAsync = <Result>(
+    operation: (adminService: ReturnType<typeof createBooksAdminService>) => Promise<Result>,
+  ) =>
+    auth.runAuthenticatedAsync((authenticatedApi) =>
+      operation(createBooksAdminService(authenticatedApi)),
+    )
+
   const createBookAsync = (book: BookWriteRequest) =>
-    auth.runAuthenticatedAsync((authenticatedApi) => requestCreateBookAsync(authenticatedApi, book))
+    runAdminAsync((adminService) => adminService.createBookAsync(book))
 
   const updateBookAsync = async (id: string, book: BookWriteRequest) => {
-    const updated = await auth.runAuthenticatedAsync((authenticatedApi) =>
-      requestUpdateBookAsync(authenticatedApi, id, book),
-    )
+    const updated = await runAdminAsync((adminService) => adminService.updateBookAsync(id, book))
     if (detail.value?.status === 'ready' && detail.value.book.id === id) {
       detail.value = { status: 'ready', book: updated }
     }
@@ -118,17 +116,13 @@ export const useBooksStore = defineStore('books', () => {
   }
 
   const deleteBookAsync = (id: string) =>
-    auth.runAuthenticatedAsync((authenticatedApi) => requestDeleteBookAsync(authenticatedApi, id))
+    runAdminAsync((adminService) => adminService.deleteBookAsync(id))
 
   const importBooksAsync = (file: Blob) =>
-    auth.runAuthenticatedAsync((authenticatedApi) =>
-      requestImportBooksAsync(authenticatedApi, file),
-    )
+    runAdminAsync((adminService) => adminService.importBooksAsync(file))
 
   const exportBooksAsync = (query: BooksQuery) =>
-    auth.runAuthenticatedAsync((authenticatedApi) =>
-      requestExportBooksAsync(authenticatedApi, query),
-    )
+    runAdminAsync((adminService) => adminService.exportBooksAsync(query))
 
   return {
     exportBooksAsync,

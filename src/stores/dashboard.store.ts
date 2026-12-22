@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { inject, ref } from 'vue'
 
 import { anonymousApiKey } from '@/api/api'
-import { getStatisticsAsync } from '@/api/services/statistics.service'
+import { createStatisticsService } from '@/api/services/statistics.service'
 
 export const useDashboardStore = defineStore('dashboard', () => {
   const api = inject(anonymousApiKey)
   if (!api) throw new Error('Missing anonymous API')
+  const statisticsService = createStatisticsService(api)
 
   const totalBooks = ref<number | null>(null)
   const isLoading = ref(false)
@@ -24,7 +25,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     const { signal } = request
     isLoading.value = true
     try {
-      const statistics = await getStatisticsAsync(api, { signal })
+      const statistics = await statisticsService.getStatisticsAsync({ signal })
       if (!signal.aborted) totalBooks.value = statistics.totalBooks
     } catch {
       if (!signal.aborted) totalBooks.value = null

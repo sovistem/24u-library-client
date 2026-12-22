@@ -9,14 +9,19 @@ import { useNotification } from '@/composables/notification.composable'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import { useBooksStore } from '@/stores/books.store'
 
-const props = defineProps<{ query: BooksQuery; totalItems: number; disabled: boolean }>()
-const { t, n } = useI18n()
-const books = useBooksStore()
-const notification = useNotification()
+interface Props {
+  query: BooksQuery
+  totalItems: number
+  disabled: boolean
+}
+
+const props = defineProps<Props>()
+
 const exporting = ref(false)
 
-// Exports reuse the import limits, so the same file can be imported back (D-37).
-const maxItems = computed(() => books.capabilities?.import.maxItems ?? null)
+const { t, n } = useI18n()
+const booksStore = useBooksStore()
+const notification = useNotification()
 
 function saveFile(file: Blob) {
   const url = URL.createObjectURL(file)
@@ -36,7 +41,7 @@ async function exportAsync() {
 
   exporting.value = true
   try {
-    saveFile(await books.exportBooksAsync(props.query))
+    saveFile(await booksStore.exportBooksAsync(props.query))
   } catch (error) {
     if (ApiError.matches(error, 422, 'EXPORT_LIMIT_EXCEEDED')) {
       notification.showError(t('bookExport.limitExceeded'))
@@ -47,6 +52,9 @@ async function exportAsync() {
     exporting.value = false
   }
 }
+
+// Exports reuse the import limits, so the same file can be imported back (D-37).
+const maxItems = computed(() => booksStore.capabilities?.import.maxItems ?? null)
 </script>
 
 <template>

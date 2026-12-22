@@ -12,13 +12,15 @@ import { useAuthStore } from '@/stores/auth.store'
 import { useBooksStore } from '@/stores/books.store'
 
 const emit = defineEmits<{ created: [book: BookDetail]; closed: [] }>()
-const { t } = useI18n()
-const auth = useAuthStore()
-const books = useBooksStore()
-const confirmDiscard = useDiscardConfirmation()
+
 const form = useTemplateRef('form')
 const visible = ref(true)
 let created: BookDetail | null = null
+
+const { t } = useI18n()
+const authStore = useAuthStore()
+const booksStore = useBooksStore()
+const confirmDiscard = useDiscardConfirmation()
 
 useUnsavedChanges(() => visible.value && Boolean(form.value?.dirty))
 
@@ -28,8 +30,8 @@ async function requestCloseAsync() {
   visible.value = false
 }
 
-const saveAsync = async (book: BookWriteRequest) => {
-  created = await books.createBookAsync(book)
+async function saveAsync(book: BookWriteRequest) {
+  created = await booksStore.createBookAsync(book)
 }
 
 function finishSaving() {
@@ -43,7 +45,7 @@ function afterHide() {
 
 // Logout wins over the dirty guard: sensitive admin input is dropped without asking.
 watch(
-  () => auth.verifiedUser,
+  () => authStore.verifiedUser,
   (user) => {
     if (!user) visible.value = false
   },

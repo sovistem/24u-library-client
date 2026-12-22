@@ -1,60 +1,69 @@
 <script setup lang="ts">
-import {
-  defineAsyncComponent,
-  computed,
-  nextTick,
-  ref,
-  onMounted,
-  onUnmounted,
-  useTemplateRef,
-} from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import Avatar from 'primevue/avatar'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { useDiscardConfirmation } from '@/composables/confirmation.composable'
 import { useNotification } from '@/composables/notification.composable'
 import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable'
-
-import { useAuthStore } from '@/stores/auth.store'
 import { routeTo } from '@/helpers/route-target.helper'
 import { Route } from '@/router/route.enum'
+import { useAuthStore } from '@/stores/auth.store'
 import { useLayoutStore } from '@/stores/layout.store'
 
 const LoginDialog = defineAsyncComponent(() => import('@/components/LoginDialog.vue'))
-const auth = useAuthStore()
-const loginVisible = ref(false)
-const account = useTemplateRef<HTMLElement>('account')
-const route = useRoute()
-const isBooksSection = computed(() => route.name === Route.Books || route.name === Route.BookDetail)
-const root = useTemplateRef('root')
-const layout = useLayoutStore()
-const { t } = useI18n()
-const notification = useNotification()
-const accountMenu = useTemplateRef<InstanceType<typeof Menu>>('accountMenu')
 
-const displayName = computed(() => {
-  const user = auth.verifiedUser
-  if (!user) return ''
-  return `${user.givenNames} ${user.familyName}`.trim() || user.username
+const root = useTemplateRef('root')
+const account = useTemplateRef<HTMLElement>('account')
+const accountMenu = useTemplateRef<InstanceType<typeof Menu>>('accountMenu')
+const loginVisible = ref(false)
+
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+const layoutStore = useLayoutStore()
+const notification = useNotification()
+const confirmDiscard = useDiscardConfirmation()
+
+const removeGuard = router.beforeEach(() => {
+  if (!guarded()) return true
+  return confirmDiscard()
 })
-const initials = computed(() =>
-  displayName.value
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toLocaleUpperCase())
-    .join(''),
-)
-const accountItems = computed<MenuItem[]>(() => [
-  { label: displayName.value, disabled: true },
-  { separator: true },
-  { label: t('auth.logout'), disabled: auth.loggingOut, command: () => void logoutAsync() },
-])
+
+onMounted(() => {
+  if (root.value) layoutStore.observe(root.value)
+  window.addEventListener('beforeunload', warnBeforeUnload)
+})
+
+onUnmounted(() => {
+  layoutStore.disconnect()
+  removeGuard()
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+})
+
+// Unsaved admin input is guarded only while signed in; logout always wins and drops it.
+function guarded() {
+  return Boolean(authStore.verifiedUser) && hasUnsavedChanges()
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (guarded()) event.preventDefault()
+}
 
 async function logoutAsync() {
-  const result = await auth.logoutAsync()
+  const result = await authStore.logoutAsync()
   if (result === 'conflict') {
     // The server kept the session, so the avatar stays and the user is told why.
     notification.showWarning(t('auth.logoutConflict'))
@@ -72,26 +81,24 @@ function closeLogin() {
   account.value?.focus()
 }
 
-const confirmDiscard = useDiscardConfirmation()
-// Unsaved admin input is guarded only while signed in; logout always wins and drops it.
-const guarded = () => Boolean(auth.verifiedUser) && hasUnsavedChanges()
-const removeGuard = useRouter().beforeEach(() => {
-  if (!guarded()) return true
-  return confirmDiscard()
+const isBooksSection = computed(() => route.name === Route.Books || route.name === Route.BookDetail)
+const displayName = computed(() => {
+  const user = authStore.verifiedUser
+  if (!user) return ''
+  return `${user.givenNames} ${user.familyName}`.trim() || user.username
 })
-const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-  if (guarded()) event.preventDefault()
-}
-
-onMounted(() => {
-  if (root.value) layout.observe(root.value)
-  window.addEventListener('beforeunload', warnBeforeUnload)
-})
-onUnmounted(() => {
-  layout.disconnect()
-  removeGuard()
-  window.removeEventListener('beforeunload', warnBeforeUnload)
-})
+const initials = computed(() =>
+  displayName.value
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toLocaleUpperCase())
+    .join(''),
+)
+const accountItems = computed<MenuItem[]>(() => [
+  { label: displayName.value, disabled: true },
+  { separator: true },
+  { label: t('auth.logout'), disabled: authStore.loggingOut, command: () => void logoutAsync() },
+])
 </script>
 
 <template>
@@ -130,7 +137,7 @@ onUnmounted(() => {
           {{ $t('navigation.books') }}
         </RouterLink>
       </nav>
-      <template v-if="auth.verifiedUser">
+      <template v-if="authStore.verifiedUser">
         <button
           ref="account"
           class="account-avatar"
@@ -160,7 +167,7 @@ onUnmounted(() => {
         class="account-button"
         type="button"
         aria-haspopup="dialog"
-        :disabled="auth.state.status === 'initializing'"
+        :disabled="authStore.state.status === 'initializing'"
         @click="loginVisible = true"
       >
         {{ $t('auth.login') }}
@@ -180,7 +187,6 @@ onUnmounted(() => {
 @use '@/assets/styles/abstracts/breakpoints' as bp;
 
 .app-layout {
-  height: 100vh;
   height: 100dvh;
 }
 

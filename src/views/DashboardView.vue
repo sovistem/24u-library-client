@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
-import { onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
 import Card from 'primevue/card'
 import Skeleton from 'primevue/skeleton'
+import { onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { useDashboardStore } from '@/stores/dashboard.store'
 import { routeTo } from '@/helpers/route-target.helper'
+import { useDashboardStore } from '@/stores/dashboard.store'
 
 const { t } = useI18n()
-const dashboard = useDashboardStore()
+const dashboardStore = useDashboardStore()
 
-void dashboard.loadStatisticsAsync()
-onUnmounted(dashboard.cancelLoading)
+void dashboardStore.loadStatisticsAsync()
+
+onUnmounted(dashboardStore.cancelLoading)
 </script>
 
 <template>
@@ -22,7 +23,7 @@ onUnmounted(dashboard.cancelLoading)
       <Card class="card card-books">
         <template #title>{{ t('dashboard.totalBooks') }}</template>
         <template #content>
-          <template v-if="dashboard.isLoading">
+          <template v-if="dashboardStore.isLoading">
             <Skeleton
               class="value-skeleton"
               width="4rem"
@@ -35,15 +36,15 @@ onUnmounted(dashboard.cancelLoading)
             >{{ t('common.loading') }}</span>
           </template>
           <span
-            v-else-if="dashboard.totalBooks !== null"
+            v-else-if="dashboardStore.totalBooks !== null"
             class="card-value"
-          >{{ dashboard.totalBooks }}</span>
+          >{{ dashboardStore.totalBooks }}</span>
           <template v-else>
             {{ t('dashboard.loadError') }}
             <Button
               :label="t('common.retry')"
               variant="text"
-              @click.prevent.stop="dashboard.loadStatisticsAsync()"
+              @click.prevent.stop="dashboardStore.loadStatisticsAsync()"
             />
           </template>
         </template>
@@ -56,8 +57,6 @@ onUnmounted(dashboard.cancelLoading)
       class="card card-placeholder"
     />
   </div>
-
-
 </template>
 
 <style scoped lang="scss">

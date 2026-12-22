@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 
-defineProps<{
+interface Props {
   label: string
   error?: string
-}>()
+}
+
+defineProps<Props>()
 
 const inputId = useId()
 const errorId = inputId + '-error'

@@ -3,13 +3,7 @@ import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 
 import { AnonymousApi, AuthenticatedApi } from '@/api/api'
-import {
-  createBookAsync,
-  deleteBookAsync,
-  exportBooksAsync,
-  importBooksAsync,
-  updateBookAsync,
-} from '@/api/services/books.service'
+import { createBooksAdminService } from '@/api/services/books.service'
 import { mockAxiosAdapter } from './axios-adapter.helper'
 
 const request = mockAxiosAdapter()
@@ -34,7 +28,7 @@ const api = () => new AuthenticatedApi(origin, accessToken)
 describe('book write services', () => {
   it('creates a book with Bearer, JSON body and 201 without cookies or CSRF', async () => {
     request.mockResolvedValueOnce({ status: 201, data: detail })
-    await expect(createBookAsync(api(), book)).resolves.toEqual(detail)
+    await expect(createBooksAdminService(api()).createBookAsync(book)).resolves.toEqual(detail)
     const config = request.mock.lastCall?.[0]
     expect(config).toMatchObject({ method: 'post', url: '/api/books', withCredentials: false })
     expect(JSON.parse(String(config?.data))).toEqual(book)
@@ -44,9 +38,13 @@ describe('book write services', () => {
 
   it('treats 200 instead of 201 and a timeout as failures without a retry', async () => {
     request.mockResolvedValueOnce({ status: 200, data: detail })
-    await expect(createBookAsync(api(), book)).rejects.toMatchObject({ kind: 'invalidResponse' })
+    await expect(createBooksAdminService(api()).createBookAsync(book)).rejects.toMatchObject({
+      kind: 'invalidResponse',
+    })
     request.mockRejectedValueOnce(new AxiosError('Timeout', 'ETIMEDOUT'))
-    await expect(createBookAsync(api(), book)).rejects.toMatchObject({ kind: 'timeout' })
+    await expect(createBooksAdminService(api()).createBookAsync(book)).rejects.toMatchObject({
+      kind: 'timeout',
+    })
     expect(request).toHaveBeenCalledTimes(2)
   })
 
@@ -61,7 +59,7 @@ describe('book write services', () => {
         errors: { 'author.familyName': ['REQUIRED'] },
       },
     })
-    await expect(createBookAsync(api(), book)).rejects.toMatchObject({
+    await expect(createBooksAdminService(api()).createBookAsync(book)).rejects.toMatchObject({
       status: 422,
       fieldErrors: { 'author.familyName': ['REQUIRED'] },
     })
@@ -69,13 +67,15 @@ describe('book write services', () => {
 
   it('updates and deletes only valid book IDs', async () => {
     request.mockResolvedValueOnce({ status: 200, data: detail })
-    await updateBookAsync(api(), id, book)
+    await createBooksAdminService(api()).updateBookAsync(id, book)
     expect(request.mock.lastCall?.[0]).toMatchObject({ method: 'put', url: `/api/books/${id}` })
     request.mockResolvedValueOnce({ status: 204, data: '' })
-    await expect(deleteBookAsync(api(), id)).resolves.toBeUndefined()
+    await expect(createBooksAdminService(api()).deleteBookAsync(id)).resolves.toBeUndefined()
     expect(request.mock.lastCall?.[0]).toMatchObject({ method: 'delete', url: `/api/books/${id}` })
-    expect(() => deleteBookAsync(api(), 'print')).toThrow('Invalid book ID')
-    expect(() => updateBookAsync(api(), '../auth/logout', book)).toThrow('Invalid book ID')
+    expect(() => createBooksAdminService(api()).deleteBookAsync('print')).toThrow('Invalid book ID')
+    expect(() => createBooksAdminService(api()).updateBookAsync('../auth/logout', book)).toThrow(
+      'Invalid book ID',
+    )
     expect(request).toHaveBeenCalledTimes(2)
   })
 
@@ -89,20 +89,27 @@ describe('book write services', () => {
     }
     request.mockResolvedValueOnce({ status: 200, data: result })
     const file = new File(['{}'], 'books.json', { type: 'application/json' })
-    await expect(importBooksAsync(api(), file)).resolves.toEqual(result)
+    await expect(createBooksAdminService(api()).importBooksAsync(file)).resolves.toEqual(result)
     const data = request.mock.lastCall?.[0].data
     expect(data).toBeInstanceOf(FormData)
     expect((data as FormData).get('file')).toBeInstanceOf(File)
 
     request.mockResolvedValueOnce({ status: 200, data: { ...result, totalItems: 4 } })
-    await expect(importBooksAsync(api(), file)).rejects.toMatchObject({ kind: 'invalidResponse' })
+    await expect(createBooksAdminService(api()).importBooksAsync(file)).rejects.toMatchObject({
+      kind: 'invalidResponse',
+    })
   })
 
   it('downloads the export as a Blob with Bearer and the print filter', async () => {
     const file = new Blob(['{"schemaVersion":1,"books":[]}'], { type: 'application/octet-stream' })
     request.mockResolvedValueOnce({ status: 200, data: file })
     await expect(
-      exportBooksAsync(api(), { search: 'Čapek', sortBy: 'title', sortDirection: 'desc', page: 3 }),
+      createBooksAdminService(api()).exportBooksAsync({
+        search: 'Čapek',
+        sortBy: 'title',
+        sortDirection: 'desc',
+        page: 3,
+      }),
     ).resolves.toBe(file)
     const config = request.mock.lastCall?.[0]
     expect(config).toMatchObject({ method: 'get', url: '/api/books/export', responseType: 'blob' })
@@ -118,7 +125,7 @@ describe('book write services', () => {
       code: 'EXPORT_LIMIT_EXCEEDED',
     }
     request.mockResolvedValueOnce({ status: 422, data: new Blob([JSON.stringify(problem)]) })
-    await expect(exportBooksAsync(api(), {})).rejects.toMatchObject({
+    await expect(createBooksAdminService(api()).exportBooksAsync({})).rejects.toMatchObject({
       status: 422,
       code: 'EXPORT_LIMIT_EXCEEDED',
     })

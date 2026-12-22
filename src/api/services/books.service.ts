@@ -9,94 +9,82 @@ import { bookListQuerySchema, type BooksQuery } from '@/model/dto/book-list.requ
 import { bookListSchema, bookPrintSchema, type BookList } from '@/model/dto/book-list.response'
 import type { BookWriteRequest } from '@/model/dto/book-write.request'
 
-export async function getBooksAsync(
-  api: AnonymousApi,
-  query: BooksQuery = {},
-  options?: RequestOptions,
-): Promise<BookList> {
-  const params = v.parse(bookListQuerySchema, query)
-  return api.getAsync('/api/books', bookListSchema, { ...options, params })
-}
-
 const printQuerySchema = v.pick(bookListQuerySchema, ['search', 'sortBy', 'sortDirection'])
 
-export async function getBooksForPrintAsync(
-  api: AnonymousApi,
-  query: BooksQuery,
-  options?: RequestOptions,
-) {
-  const params = v.parse(printQuerySchema, query)
-  const response = await api.getAsync('/api/books/print', bookPrintSchema, { ...options, params })
-  return response.items
+function assertBookId(id: string) {
+  if (!v.is(bookIdSchema, id)) throw new Error('Invalid book ID')
 }
 
-export async function getBookAsync(
-  api: AnonymousApi,
-  id: string,
-  options?: RequestOptions,
-): Promise<BookDetail | null> {
-  // Reject invalid IDs locally, including reserved paths such as /api/books/print.
-  if (!v.is(bookIdSchema, id)) return null
+// Public reads.
+export function createBooksService(api: AnonymousApi) {
+  return {
+    async getBooksAsync(query: BooksQuery = {}, options?: RequestOptions): Promise<BookList> {
+      const params = v.parse(bookListQuerySchema, query)
+      return api.getAsync('/api/books', bookListSchema, { ...options, params })
+    },
 
-  try {
-    return await api.getAsync(`/api/books/${id}`, bookDetailSchema, options)
-  } catch (error) {
-    if (ApiError.matches(error, 404, 'NOT_FOUND')) return null
-    throw error
+    async getBooksForPrintAsync(query: BooksQuery, options?: RequestOptions) {
+      const params = v.parse(printQuerySchema, query)
+      const response = await api.getAsync('/api/books/print', bookPrintSchema, {
+        ...options,
+        params,
+      })
+      return response.items
+    },
+
+    async getBookAsync(id: string, options?: RequestOptions): Promise<BookDetail | null> {
+      // Reject invalid IDs locally, including reserved paths such as /api/books/print.
+      if (!v.is(bookIdSchema, id)) return null
+
+      try {
+        return await api.getAsync(`/api/books/${id}`, bookDetailSchema, options)
+      } catch (error) {
+        if (ApiError.matches(error, 404, 'NOT_FOUND')) return null
+        throw error
+      }
+    },
   }
 }
 
-export function createBookAsync(
-  api: AuthenticatedApi,
-  book: BookWriteRequest,
-  options?: RequestOptions,
-): Promise<BookDetail> {
-  return api.postAsync('/api/books', bookDetailSchema, {
-    ...options,
-    body: book,
-    expectedStatus: 201,
-  })
-}
+// Writes, import and export; these need a signed-in admin.
+export function createBooksAdminService(api: AuthenticatedApi) {
+  return {
+    createBookAsync(book: BookWriteRequest, options?: RequestOptions): Promise<BookDetail> {
+      return api.postAsync('/api/books', bookDetailSchema, {
+        ...options,
+        body: book,
+        expectedStatus: 201,
+      })
+    },
 
-export function updateBookAsync(
-  api: AuthenticatedApi,
-  id: string,
-  book: BookWriteRequest,
-  options?: RequestOptions,
-): Promise<BookDetail> {
-  if (!v.is(bookIdSchema, id)) throw new Error('Invalid book ID')
-  return api.putAsync(`/api/books/${id}`, bookDetailSchema, { ...options, body: book })
-}
+    updateBookAsync(
+      id: string,
+      book: BookWriteRequest,
+      options?: RequestOptions,
+    ): Promise<BookDetail> {
+      assertBookId(id)
+      return api.putAsync(`/api/books/${id}`, bookDetailSchema, { ...options, body: book })
+    },
 
-export function deleteBookAsync(
-  api: AuthenticatedApi,
-  id: string,
-  options?: RequestOptions,
-): Promise<void> {
-  if (!v.is(bookIdSchema, id)) throw new Error('Invalid book ID')
-  return api.deleteAsync(`/api/books/${id}`, options)
-}
+    deleteBookAsync(id: string, options?: RequestOptions): Promise<void> {
+      assertBookId(id)
+      return api.deleteAsync(`/api/books/${id}`, options)
+    },
 
-// Same filter and order as print; the server refuses results above the import limits (D-37).
-export function exportBooksAsync(
-  api: AuthenticatedApi,
-  query: BooksQuery,
-  options?: RequestOptions,
-): Promise<Blob> {
-  const params = v.parse(printQuerySchema, query)
-  return api.downloadAsync('/api/books/export', { ...options, params })
-}
+    // Same filter and order as print; the server refuses results above the import limits (D-37).
+    exportBooksAsync(query: BooksQuery, options?: RequestOptions): Promise<Blob> {
+      const params = v.parse(printQuerySchema, query)
+      return api.downloadAsync('/api/books/export', { ...options, params })
+    },
 
-export function importBooksAsync(
-  api: AuthenticatedApi,
-  file: Blob,
-  options?: RequestOptions,
-): Promise<BookImportResult> {
-  const body = new FormData()
-  body.append('file', file)
-  return api.postAsync('/api/books/import', bookImportResultSchema, {
-    ...options,
-    body,
-    expectedStatus: 200,
-  })
+    importBooksAsync(file: Blob, options?: RequestOptions): Promise<BookImportResult> {
+      const body = new FormData()
+      body.append('file', file)
+      return api.postAsync('/api/books/import', bookImportResultSchema, {
+        ...options,
+        body,
+        expectedStatus: 200,
+      })
+    },
+  }
 }

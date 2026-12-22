@@ -153,7 +153,7 @@ The file is a public script: never put secrets in it and keep it writable only b
 | Location | Responsibility | Example |
 |---|---|---|
 | `src/router/` | Router setup and paths | `index.ts`, `route.registry.ts` |
-| `src/enums/` | Shared enums (route names, breakpoints) | `route.enum.ts`, `breakpoint.enum.ts` |
+| `src/enums/` | Shared enums (route names, breakpoints, statuses and outcomes) | `route.enum.ts`, `auth-status.enum.ts` |
 | `src/views/` | Route-level pages, loaded on demand | `BooksView.vue` |
 | `src/layouts/` | Shared page layout | `AppLayout.vue` |
 | `src/components/` | UI elements and forms | `BookDetailDrawer.vue`, `BookForm.vue`, `RatingInput.vue` |
@@ -176,6 +176,7 @@ The file is a public script: never put secrets in it and keep it writable only b
 - **Code style:** Prettier with semicolons; ESLint requires braces on every `if`, a blank line before `return` and after blocks, and forbids `console`. Every export carries a short JSDoc comment; emits are declared one per line with a comment.
 - **Data flow:** a view calls its Pinia store, the store calls a service, the service calls `api.ts` (roughly controller → application service → typed `HttpClient` in .NET). Valibot schemas play the role of DTOs with validation attributes: API responses are parsed, form data is validated in LocalData before anything is sent. Validation goes through `parseDto`, which returns a `ParseResult` (`{ success: true, data }` or `{ success: false, errors, issues }`). Form field lists and error keys are derived from the schema (`schemaLeafPaths`), so renaming a schema field cannot leave the form behind. Components may wrap a store call in `toApiResultAsync` to branch on an `ApiResult` instead of using try/catch; non-API errors still throw.
 - **Named types and factories:** object shapes the app builds itself (results, outcomes, store states, form validations) get a named type instead of an anonymous `{ … }` return type, and are created only through a factory exported from the same file: `createX(props)` with one object parameter and an explicit return type, e.g. `createAuthenticatedState({ user, access })`. A variant whose only field is the discriminant may take it directly (`createPendingAuthState('anonymous')`) or nothing (`createRequestFailed()`). Shared types live in `src/model/` (store states in `src/model/state/`); a type used by one module only may stay in that module's file (as in `src/model/localData/`). Exceptions: valibot DTOs (`v.InferOutput`), framework shapes (`defineEmits`, router, PrimeVue options), service and store objects, and test fixtures.
+- **Enums over string unions:** a fixed set of values that is compared or passed between files (state discriminants such as `status`, outcomes, modes) is a string enum in `src/enums/`, e.g. `AuthStatus`, `BookDetailStatus`, `RequestStatus`, `RefreshResult`, `LogoutResult`. Code and tests use the members (`AuthStatus.Anonymous`), never the raw strings. Keep literal unions for valibot DTO picklists (the schema is the source of truth), values used in one file only, and values defined by a library (PrimeVue `severity`, i18n keys). `success: true/false` results stay boolean.
 - **Stores:** Dashboard and Books each have one setup store; the detail drawer shares the Books store. The auth and layout stores are shared by the whole app.
 
 ## Styles

@@ -615,8 +615,15 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - `src/model/localData/{book-form,login-form}.data.ts` – BookFormValidation a LoginFormValidation s factory, parse() má explicitní návratový typ.
   - `README.md`, `docs/AGENTS.md` – pravidlo pro pojmenované typy, factory a výjimky, aby se dodržovalo i dál.
   - 22. 12. 2026 – vue-tsc, ESLint, Oxlint a Vitest 213/213 prošly. Chování beze změny, build a prohlížeč neověřeny.
+- [x] 10.16 Enumy místo řetězcových unionů.
+  - `src/enums/{auth-status,book-detail-status,request-status,refresh-result,logout-result}.enum.ts` – nové string enumy se stejnými hodnotami, chování beze změny.
+  - `src/model/state/{auth-state,book-detail-state}.type.ts`, `src/model/request-outcome.type.ts` – diskriminanty `status` přes enumy.
+  - `src/stores/{auth,books,dashboard}.store.ts`, `src/layouts/AppLayout.vue`, `src/components/BookDetailDrawer.vue` – porovnání a návratové hodnoty přes členy enumů; RefreshResult a LogoutResult přesunuty ze store do `src/enums`.
+  - `src/__tests__/{auth-store,login-dialog,app-root}.spec.ts` – očekávané hodnoty přes enumy.
+  - `README.md`, `docs/AGENTS.md` – pravidlo, kdy enum a kdy literální union.
+  - 22. 12. 2026 – vue-tsc, ESLint, Oxlint a Vitest 213/213 prošly. Build a prohlížeč neověřeny.
 
-### Souhrn vlny 10 – dokončeno 13/15
+### Souhrn vlny 10 – dokončeno 14/16
 
 - 10.1 Shoda se zadáním, vzorek, veřejné repozitáře a commity ověřeny, mezery zapsány.
 - 10.2 Veřejný katalog, detail, tisk a výpadek API ověřeny, ručně vlastníkem.
@@ -633,3 +640,4 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 10.13 Zrušeno vlastníkem – CI mimo plán.
 - 10.14 Sjednocení kódu, odvození polí formuláře, rozdělení auth služby a ParseResult/ApiResult.
 - 10.15 Pojmenované typy s factory metodami, pravidlo v README a AGENTS.md.
+- 10.16 Statusy a výsledky jako enumy v src/enums, pravidlo v README a AGENTS.md.

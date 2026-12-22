@@ -17,13 +17,11 @@ import {
   createPendingAuthState,
   type AuthState,
 } from '@/model/state/auth-state.type';
+import { AuthStatus } from '@/enums/auth-status.enum';
+import { LogoutResult } from '@/enums/logout-result.enum';
+import { RefreshResult } from '@/enums/refresh-result.enum';
 
 const isUnauthorized = (error: unknown) => ApiError.matches(error, 401, 'UNAUTHORIZED');
-
-/** Outcome of a session refresh. */
-export type RefreshResult = 'refreshed' | 'signedOut' | 'unavailable';
-/** Outcome of a logout; `unconfirmed` means no response proved the server ended the session. */
-export type LogoutResult = 'signedOut' | 'conflict' | 'unconfirmed';
 
 /** Session state: login, token refresh, logout, cross-tab sync and authenticated requests. */
 export const useAuthStore = defineStore('auth', () => {
@@ -36,9 +34,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Every change replaces the whole state object, so `state.value === snapshot` after an await
   // means nothing (login, refresh, logout or another tab) changed the session meanwhile.
-  const state = ref<AuthState>(createPendingAuthState('initializing'));
+  const state = ref<AuthState>(createPendingAuthState(AuthStatus.Initializing));
   const verifiedUser = computed(() =>
-    state.value.status === 'authenticated' ? state.value.user : null,
+    state.value.status === AuthStatus.Authenticated ? state.value.user : null,
   );
   const loggingOut = ref(false);
   let initialization: Promise<void> | undefined;
@@ -55,7 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
   // Drops the token and identity in this tab; the catalog lives in other stores and stays.
   const signOutLocally = () => {
     clearAccessToken();
-    state.value = createPendingAuthState('anonymous');
+    state.value = createPendingAuthState(AuthStatus.Anonymous);
   };
 
   const verifyAsync = async (access: AccessTokenRecord) => {
@@ -98,13 +96,13 @@ export const useAuthStore = defineStore('auth', () => {
       }
     }
 
-    state.value = createPendingAuthState('anonymous');
+    state.value = createPendingAuthState(AuthStatus.Anonymous);
   };
 
   function initializeAsync() {
     // Read storage inside the lock so another tab can publish its rotated token first.
     initialization ??= withAuthLock(restoreAsync).catch(() => {
-      state.value = createPendingAuthState('unavailable');
+      state.value = createPendingAuthState(AuthStatus.Unavailable);
     });
 
     return initialization;
@@ -114,15 +112,15 @@ export const useAuthStore = defineStore('auth', () => {
     const issuedAt = Date.now();
     const token = await sessionService.loginAsync(getCredentials());
     const access = saveAccessToken(token.accessToken, token.expiresIn, issuedAt);
-    state.value = createPendingAuthState('initializing');
+    state.value = createPendingAuthState(AuthStatus.Initializing);
     try {
       if (access && (await verifyAsync(access))) {
         return true;
       }
 
-      state.value = createPendingAuthState('anonymous');
+      state.value = createPendingAuthState(AuthStatus.Anonymous);
     } catch {
-      state.value = createPendingAuthState('unavailable');
+      state.value = createPendingAuthState(AuthStatus.Unavailable);
     }
 
     return false;
@@ -136,8 +134,8 @@ export const useAuthStore = defineStore('auth', () => {
   // Never retried: a lost response may already have rotated the session on the server.
   const performRefreshAsync = async (): Promise<RefreshResult> => {
     const current = state.value;
-    if (current.status !== 'authenticated') {
-      return 'signedOut';
+    if (current.status !== AuthStatus.Authenticated) {
+      return RefreshResult.SignedOut;
     }
 
     // Another tab may have rotated the shared cookie session while this tab waited for the lock.
@@ -145,7 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (stored && stored.accessToken !== current.access.accessToken) {
       state.value = createAuthenticatedState({ user: current.user, access: stored });
 
-      return 'refreshed';
+      return RefreshResult.Refreshed;
     }
 
     try {
@@ -153,18 +151,20 @@ export const useAuthStore = defineStore('auth', () => {
       const token = await sessionService.refreshAsync();
       // Logout or another identity may have replaced the session while waiting.
       if (state.value !== current) {
-        return state.value.status === 'authenticated' ? 'refreshed' : 'signedOut';
+        return state.value.status === AuthStatus.Authenticated
+          ? RefreshResult.Refreshed
+          : RefreshResult.SignedOut;
       }
 
       const access = saveAccessToken(token.accessToken, token.expiresIn, issuedAt);
       if (access) {
         state.value = createAuthenticatedState({ user: current.user, access });
 
-        return 'refreshed';
+        return RefreshResult.Refreshed;
       }
     } catch (error) {
       if (!isUnauthorized(error)) {
-        return 'unavailable';
+        return RefreshResult.Unavailable;
       }
     }
 
@@ -172,7 +172,7 @@ export const useAuthStore = defineStore('auth', () => {
       signOutLocally();
     }
 
-    return 'signedOut';
+    return RefreshResult.SignedOut;
   };
 
   // One refresh per tab: concurrent callers share the request because each call rotates the session.
@@ -191,18 +191,18 @@ export const useAuthStore = defineStore('auth', () => {
     operation: (authenticatedApi: AuthenticatedApi) => Promise<Result>,
   ): Promise<Result> => {
     let session = state.value;
-    if (session.status !== 'authenticated') {
+    if (session.status !== AuthStatus.Authenticated) {
       throw new ApiError('http', 401);
     }
 
     // A locally expired token would only earn a 401, so refresh before sending.
     if (session.access.expiresAt <= Date.now()) {
-      if ((await refreshSessionAsync()) !== 'refreshed') {
+      if ((await refreshSessionAsync()) !== RefreshResult.Refreshed) {
         throw new ApiError('http', 401);
       }
 
       const refreshed = state.value;
-      if (refreshed.status !== 'authenticated' || refreshed.user.id !== session.user.id) {
+      if (refreshed.status !== AuthStatus.Authenticated || refreshed.user.id !== session.user.id) {
         throw new ApiError('http', 401);
       }
 
@@ -217,14 +217,14 @@ export const useAuthStore = defineStore('auth', () => {
       }
 
       // A concurrent caller may already have refreshed while this request was in flight.
-      if (state.value === session && (await refreshSessionAsync()) !== 'refreshed') {
+      if (state.value === session && (await refreshSessionAsync()) !== RefreshResult.Refreshed) {
         throw error;
       }
 
       // Retry only with a newer token of the same identity; logout or a different login stops here.
       const current = state.value;
       const sameUserNewerToken =
-        current.status === 'authenticated' &&
+        current.status === AuthStatus.Authenticated &&
         current.user.id === session.user.id &&
         current.access.accessToken !== session.access.accessToken;
       if (!sameUserNewerToken) {
@@ -237,10 +237,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   const performLogoutAsync = async (): Promise<LogoutResult> => {
     const current = state.value;
-    if (current.status !== 'authenticated') {
+    if (current.status !== AuthStatus.Authenticated) {
       signOutLocally();
 
-      return 'signedOut';
+      return LogoutResult.SignedOut;
     }
 
     try {
@@ -248,17 +248,17 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (error) {
       // A conflict leaves the server session untouched. A missing response is not proof of logout.
       if (ApiError.matches(error, 409, 'AUTH_SESSION_CONFLICT')) {
-        return 'conflict';
+        return LogoutResult.Conflict;
       }
 
       signOutLocally();
 
-      return 'unconfirmed';
+      return LogoutResult.Unconfirmed;
     }
 
     signOutLocally();
 
-    return 'signedOut';
+    return LogoutResult.SignedOut;
   };
 
   const logoutAsync = () => {
@@ -281,14 +281,17 @@ export const useAuthStore = defineStore('auth', () => {
     const stored = readAccessToken();
     const current = state.value;
     if (!stored) {
-      if (current.status === 'authenticated') {
-        state.value = createPendingAuthState('anonymous');
+      if (current.status === AuthStatus.Authenticated) {
+        state.value = createPendingAuthState(AuthStatus.Anonymous);
       }
 
       return;
     }
 
-    if (current.status === 'authenticated' && current.access.accessToken === stored.accessToken) {
+    if (
+      current.status === AuthStatus.Authenticated &&
+      current.access.accessToken === stored.accessToken
+    ) {
       return;
     }
 

@@ -18,6 +18,8 @@ import { useDiscardConfirmation } from '@/composables/confirmation.composable';
 import { useNotification } from '@/composables/notification.composable';
 import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable';
 import { routeTo } from '@/helpers/route-target.helper';
+import { AuthStatus } from '@/enums/auth-status.enum';
+import { LogoutResult } from '@/enums/logout-result.enum';
 import { Route } from '@/enums/route.enum';
 import { useAuthStore } from '@/stores/auth.store';
 import { useLayoutStore } from '@/stores/layout.store';
@@ -72,7 +74,7 @@ function warnBeforeUnload(event: BeforeUnloadEvent) {
 
 async function logoutAsync() {
   const result = await authStore.logoutAsync();
-  if (result === 'conflict') {
+  if (result === LogoutResult.Conflict) {
     // The server kept the session, so the avatar stays and the user is told why.
     notification.showWarning(t('auth.logoutConflict'));
 
@@ -82,7 +84,7 @@ async function logoutAsync() {
   // The login button replaces the avatar; keep keyboard focus in the header.
   await nextTick();
   account.value?.focus();
-  if (result === 'signedOut') {
+  if (result === LogoutResult.SignedOut) {
     notification.showSuccess(t('auth.loggedOut'));
   } else {
     notification.showWarning(t('auth.logoutUnconfirmed'));
@@ -185,7 +187,7 @@ const accountItems = computed<MenuItem[]>(() => [
         class="account-button"
         type="button"
         aria-haspopup="dialog"
-        :disabled="authStore.state.status === 'initializing'"
+        :disabled="authStore.state.status === AuthStatus.Initializing"
         @click="loginVisible = true"
       >
         {{ $t('auth.login') }}

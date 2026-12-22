@@ -8,6 +8,7 @@ import { AnonymousApi, anonymousApiKey } from '@/api/api';
 import LoginDialog from '@/components/LoginDialog.vue';
 import { clearAccessToken } from '@/helpers/access-token.helper';
 import { i18n, primeVueLocale } from '@/i18n/app.i18n';
+import { AuthStatus } from '@/enums/auth-status.enum';
 import { useAuthStore } from '@/stores/auth.store';
 import { mockAxiosAdapter } from './axios-adapter.helper';
 
@@ -68,7 +69,7 @@ it('validates both fields, prevents duplicate login and verifies the user on ret
     '/api/auth/login',
     '/api/auth/me',
   ]);
-  expect(useAuthStore(pinia).state.status).toBe('authenticated');
+  expect(useAuthStore(pinia).state.status).toBe(AuthStatus.Authenticated);
   expect(wrapper.find('form').exists()).toBe(false);
   wrapper.unmount();
 });

@@ -13,6 +13,9 @@ import {
 } from '@/helpers/access-token.helper';
 import { ApiError } from '@/api/api-error.class';
 import { createAccountService } from '@/api/services/auth.service';
+import { AuthStatus } from '@/enums/auth-status.enum';
+import { LogoutResult } from '@/enums/logout-result.enum';
+import { RefreshResult } from '@/enums/refresh-result.enum';
 import { useAuthStore } from '@/stores/auth.store';
 import { mockAxiosAdapter } from './axios-adapter.helper';
 
@@ -87,11 +90,11 @@ describe('authentication startup', () => {
     const access = saveAccessToken(token.accessToken, 900);
     const store = createStore();
     request.mockResolvedValue({ status: 200, data: user });
-    expect(store.state.status).toBe('initializing');
+    expect(store.state.status).toBe(AuthStatus.Initializing);
     await Promise.all([store.initializeAsync(), store.initializeAsync()]);
     expect(request).toHaveBeenCalledOnce();
     expect(request.mock.lastCall?.[0].url).toBe('/api/auth/me');
-    expect(store.state).toEqual({ status: 'authenticated', user, access });
+    expect(store.state).toEqual({ status: AuthStatus.Authenticated, user, access });
   });
 
   it('reads the token published by another tab while waiting for the lock', async () => {
@@ -122,7 +125,7 @@ describe('authentication startup', () => {
       '/api/auth/me',
     ]);
     expect(request.mock.lastCall?.[0].headers.Authorization).toBe('Bearer ' + token.accessToken);
-    expect(store.state.status).toBe('authenticated');
+    expect(store.state.status).toBe(AuthStatus.Authenticated);
     expect(readAccessToken()?.accessToken).toBe(token.accessToken);
   });
 
@@ -159,7 +162,7 @@ describe('authentication startup', () => {
       '/api/auth/refresh',
       '/api/auth/me',
     ]);
-    expect(store.state.status).toBe('authenticated');
+    expect(store.state.status).toBe(AuthStatus.Authenticated);
     expect(readAccessToken()?.accessToken).toBe(token.accessToken);
   });
 
@@ -201,7 +204,7 @@ describe('authentication startup', () => {
         '/api/auth/me',
         '/api/auth/refresh',
       ]);
-      expect(store.state).toEqual({ status: 'anonymous' });
+      expect(store.state).toEqual({ status: AuthStatus.Anonymous });
     } finally {
       vi.useRealTimers();
     }
@@ -213,7 +216,7 @@ describe('authentication startup', () => {
     await store.initializeAsync();
     expect(request).toHaveBeenCalledOnce();
     expect(request.mock.lastCall?.[0].url).toBe('/api/auth/refresh');
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
   });
 
   it.each(['timeout', 'forbidden', 'invalid response'])(
@@ -234,7 +237,7 @@ describe('authentication startup', () => {
       const store = createStore();
       await store.initializeAsync();
       expect(request).toHaveBeenCalledOnce();
-      expect(store.state).toEqual({ status: 'unavailable' });
+      expect(store.state).toEqual({ status: AuthStatus.Unavailable });
       expect(readAccessToken()).toEqual(access);
     },
   );
@@ -242,8 +245,8 @@ describe('authentication startup', () => {
 
 describe('identity verification after login', () => {
   it.each([
-    { response: unauthorized, status: 'anonymous' },
-    { response: { status: 200, data: { username: 'admin' } }, status: 'unavailable' },
+    { response: unauthorized, status: AuthStatus.Anonymous },
+    { response: { status: 200, data: { username: 'admin' } }, status: AuthStatus.Unavailable },
   ])('keeps admin UI hidden when verification ends in $status', async ({ response, status }) => {
     const store = createStore();
     request.mockResolvedValueOnce({ status: 200, data: token }).mockResolvedValueOnce(response);
@@ -270,13 +273,13 @@ describe('logout', () => {
   it('clears the token and identity after a confirmed logout', async () => {
     const { store } = await authenticatedStore();
     request.mockResolvedValueOnce({ status: 204, data: '' });
-    expect(await store.logoutAsync()).toBe('signedOut');
+    expect(await store.logoutAsync()).toBe(LogoutResult.SignedOut);
     expect(request.mock.lastCall?.[0]).toMatchObject({
       method: 'post',
       url: '/api/auth/logout',
     });
     expect(request.mock.lastCall?.[0].headers.Authorization).toBe('Bearer ' + token.accessToken);
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
     expect(readAccessToken()).toBeNull();
   });
 
@@ -291,7 +294,7 @@ describe('logout', () => {
         code: 'AUTH_SESSION_CONFLICT',
       },
     });
-    expect(await store.logoutAsync()).toBe('conflict');
+    expect(await store.logoutAsync()).toBe(LogoutResult.Conflict);
     expect(store.verifiedUser).toEqual(user);
     expect(readAccessToken()).toEqual(access);
   });
@@ -306,8 +309,8 @@ describe('logout', () => {
         request.mockRejectedValueOnce(new AxiosError('Timeout', 'ETIMEDOUT'));
       }
 
-      expect(await store.logoutAsync()).toBe('unconfirmed');
-      expect(store.state).toEqual({ status: 'anonymous' });
+      expect(await store.logoutAsync()).toBe(LogoutResult.Unconfirmed);
+      expect(store.state).toEqual({ status: AuthStatus.Anonymous });
       expect(readAccessToken()).toBeNull();
     },
   );
@@ -316,8 +319,8 @@ describe('logout', () => {
     const { store } = await authenticatedStore();
     request.mockResolvedValueOnce({ status: 204, data: '' });
     await expect(Promise.all([store.logoutAsync(), store.logoutAsync()])).resolves.toEqual([
-      'signedOut',
-      'signedOut',
+      LogoutResult.SignedOut,
+      LogoutResult.SignedOut,
     ]);
     expect(request.mock.calls.filter(([config]) => config.url === '/api/auth/logout')).toHaveLength(
       1,
@@ -341,7 +344,7 @@ describe('session refresh', () => {
     const store = await signedInStore();
     request.mockResolvedValueOnce({ status: 200, data: rotated });
     const before = Date.now();
-    expect(await store.refreshSessionAsync()).toBe('refreshed');
+    expect(await store.refreshSessionAsync()).toBe(RefreshResult.Refreshed);
     const config = request.mock.lastCall?.[0];
     if (!config) {
       throw new Error('Missing request');
@@ -354,29 +357,29 @@ describe('session refresh', () => {
     expect(stored?.accessToken).toBe(rotated.accessToken);
     expect(stored?.expiresAt).toBeGreaterThanOrEqual(before + 600_000);
     expect(stored?.expiresAt).toBeLessThanOrEqual(Date.now() + 600_000);
-    expect(store.state).toEqual({ status: 'authenticated', user, access: stored });
+    expect(store.state).toEqual({ status: AuthStatus.Authenticated, user, access: stored });
   });
 
   it('signs out locally after a rejected refresh', async () => {
     const store = await signedInStore();
     request.mockResolvedValueOnce(unauthorized);
-    expect(await store.refreshSessionAsync()).toBe('signedOut');
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(await store.refreshSessionAsync()).toBe(RefreshResult.SignedOut);
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
     expect(readAccessToken()).toBeNull();
   });
 
   it('signs out when the server returns an unusable lifetime', async () => {
     const store = await signedInStore();
     request.mockResolvedValueOnce({ status: 200, data: { ...rotated, expiresIn: 0 } });
-    expect(await store.refreshSessionAsync()).toBe('signedOut');
-    expect(store.state.status).toBe('anonymous');
+    expect(await store.refreshSessionAsync()).toBe(RefreshResult.SignedOut);
+    expect(store.state.status).toBe(AuthStatus.Anonymous);
   });
 
   it('keeps the state and does not retry when the response is lost', async () => {
     const store = await signedInStore();
     const before = store.state;
     request.mockRejectedValueOnce(new AxiosError('Timeout', 'ETIMEDOUT'));
-    expect(await store.refreshSessionAsync()).toBe('unavailable');
+    expect(await store.refreshSessionAsync()).toBe(RefreshResult.Unavailable);
     expect(request).toHaveBeenCalledTimes(2);
     expect(store.state).toEqual(before);
   });
@@ -386,7 +389,7 @@ describe('session refresh', () => {
     request.mockResolvedValueOnce({ status: 200, data: rotated });
     await expect(
       Promise.all([store.refreshSessionAsync(), store.refreshSessionAsync()]),
-    ).resolves.toEqual(['refreshed', 'refreshed']);
+    ).resolves.toEqual([RefreshResult.Refreshed, RefreshResult.Refreshed]);
     expect(
       request.mock.calls.filter(([config]) => config.url === '/api/auth/refresh'),
     ).toHaveLength(1);
@@ -413,8 +416,8 @@ describe('session refresh', () => {
     request.mockResolvedValueOnce({ status: 204, data: '' });
     await store.logoutAsync();
     finish({ status: 200, data: rotated });
-    expect(await pending).toBe('signedOut');
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(await pending).toBe(RefreshResult.SignedOut);
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
     expect(readAccessToken()).toBeNull();
   });
 });
@@ -472,7 +475,7 @@ describe('protected requests', () => {
     arrange();
     await expect(store.runAuthenticatedAsync(getCurrentUserAsync)).rejects.toBeInstanceOf(ApiError);
     expect(urls()).toEqual(['/api/auth/me']);
-    expect(store.state.status).toBe('authenticated');
+    expect(store.state.status).toBe(AuthStatus.Authenticated);
   });
 
   it('signs out without repeating when the refresh is rejected', async () => {
@@ -482,7 +485,7 @@ describe('protected requests', () => {
       status: 401,
     });
     expect(urls()).toEqual(['/api/auth/me', '/api/auth/refresh']);
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
   });
 
   it('does not repeat after a lost refresh response', async () => {
@@ -568,8 +571,8 @@ describe('cross-tab coordination', () => {
       .mockResolvedValueOnce({ status: 200, data: rotated })
       .mockResolvedValueOnce({ status: 204, data: '' });
     expect(await store.loginAsync(() => ({ username: 'admin', password: 'example' }))).toBe(true);
-    expect(await store.refreshSessionAsync()).toBe('refreshed');
-    expect(await store.logoutAsync()).toBe('signedOut');
+    expect(await store.refreshSessionAsync()).toBe(RefreshResult.Refreshed);
+    expect(await store.logoutAsync()).toBe(LogoutResult.SignedOut);
     expect(names).toEqual(['library-auth', 'library-auth', 'library-auth', 'library-auth']);
   });
 
@@ -584,9 +587,9 @@ describe('cross-tab coordination', () => {
         },
       },
     });
-    expect(await store.refreshSessionAsync()).toBe('refreshed');
+    expect(await store.refreshSessionAsync()).toBe(RefreshResult.Refreshed);
     expect(request).not.toHaveBeenCalled();
-    expect(store.state.status === 'authenticated' && store.state.access.accessToken).toBe(
+    expect(store.state.status === AuthStatus.Authenticated && store.state.access.accessToken).toBe(
       rotated.accessToken,
     );
   });
@@ -602,8 +605,8 @@ describe('cross-tab coordination', () => {
     await Promise.resolve();
     expect(urls()).toEqual(['/api/auth/refresh']);
     finish({ status: 200, data: rotated });
-    expect(await refreshing).toBe('refreshed');
-    expect(await loggingOut).toBe('signedOut');
+    expect(await refreshing).toBe(RefreshResult.Refreshed);
+    expect(await loggingOut).toBe(LogoutResult.SignedOut);
     expect(request.mock.lastCall?.[0].headers.Authorization).toBe('Bearer ' + rotated.accessToken);
     expect(readAccessToken()).toBeNull();
   });
@@ -612,7 +615,7 @@ describe('cross-tab coordination', () => {
     const store = await signedInStore();
     publishFromOtherTab(null);
     await flushPromises();
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -638,7 +641,7 @@ describe('cross-tab coordination', () => {
     publishFromOtherTab(null);
     finish({ status: 200, data: otherUser });
     await flushPromises();
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
   });
 
   it('ignores unrelated keys and its own unchanged token', async () => {
@@ -688,7 +691,7 @@ describe('session edge cases', () => {
     request.mockRejectedValueOnce(new AxiosError('Offline', 'ERR_NETWORK'));
     const store = createStore();
     await store.initializeAsync();
-    expect(store.state).toEqual({ status: 'unavailable' });
+    expect(store.state).toEqual({ status: AuthStatus.Unavailable });
     request
       .mockResolvedValueOnce({ status: 200, data: token })
       .mockResolvedValueOnce({ status: 200, data: user });
@@ -706,7 +709,7 @@ describe('session edge cases', () => {
     const store = createStore();
     await store.initializeAsync();
     expect(await store.loginAsync(() => ({ username: 'admin', password: 'example' }))).toBe(true);
-    expect(await store.logoutAsync()).toBe('signedOut');
-    expect(store.state).toEqual({ status: 'anonymous' });
+    expect(await store.logoutAsync()).toBe(LogoutResult.SignedOut);
+    expect(store.state).toEqual({ status: AuthStatus.Anonymous });
   });
 });

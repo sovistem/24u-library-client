@@ -16,6 +16,7 @@ import { useUnsavedChanges } from '@/composables/unsaved-changes.composable';
 import type { BookWriteRequest } from '@/model/dto/book-write.request';
 import { useAuthStore } from '@/stores/auth.store';
 import { useBooksStore } from '@/stores/books.store';
+import { BookDetailStatus } from '@/enums/book-detail-status.enum';
 
 const BookForm = defineAsyncComponent(() => import('@/components/BookForm.vue'));
 
@@ -144,7 +145,7 @@ async function deleteAsync() {
 }
 
 const book = computed(() =>
-  booksStore.detail?.status === 'ready' ? booksStore.detail.book : null,
+  booksStore.detail?.status === BookDetailStatus.Ready ? booksStore.detail.book : null,
 );
 const canManage = computed(() => Boolean(authStore.verifiedUser && book.value));
 
@@ -219,12 +220,12 @@ watch(
       @saved="finishSavingAsync"
     />
     <p
-      v-else-if="booksStore.detail?.status === 'missing'"
+      v-else-if="booksStore.detail?.status === BookDetailStatus.Missing"
       role="status"
     >
       {{ t('books.notFound') }}
     </p>
-    <template v-else-if="booksStore.detail?.status === 'error'">
+    <template v-else-if="booksStore.detail?.status === BookDetailStatus.Error">
       <p role="alert">{{ t('books.loadError') }}</p>
       <button
         type="button"

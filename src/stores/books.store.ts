@@ -15,6 +15,8 @@ import {
   type BookDetailState,
 } from '@/model/state/book-detail-state.type';
 import { useAuthStore } from '@/stores/auth.store';
+import { BookDetailStatus } from '@/enums/book-detail-status.enum';
+import { RequestStatus } from '@/enums/request-status.enum';
 
 /** Book catalogue state: list, detail, capabilities and the admin write actions. */
 export const useBooksStore = defineStore('books', () => {
@@ -43,11 +45,11 @@ export const useBooksStore = defineStore('books', () => {
     const outcome = await capabilitiesRequest.runAsync((signal) =>
       capabilitiesService.getCapabilitiesAsync({ signal }),
     );
-    if (outcome.status === 'done') {
+    if (outcome.status === RequestStatus.Done) {
       capabilities.value = outcome.value;
     }
 
-    if (outcome.status === 'failed') {
+    if (outcome.status === RequestStatus.Failed) {
       capabilitiesFailed.value = true;
     }
   };
@@ -66,12 +68,12 @@ export const useBooksStore = defineStore('books', () => {
     const outcome = await catalogRequest.runAsync((signal) =>
       booksService.getBooksAsync(query, { signal }),
     );
-    if (outcome.status === 'superseded') {
+    if (outcome.status === RequestStatus.Superseded) {
       return;
     }
 
     catalogLoading.value = false;
-    if (outcome.status === 'done') {
+    if (outcome.status === RequestStatus.Done) {
       catalog.value = outcome.value;
     } else {
       catalogFailed.value = true;
@@ -89,20 +91,20 @@ export const useBooksStore = defineStore('books', () => {
   }
 
   const loadDetailAsync = async (id: string) => {
-    detail.value = createPendingBookDetailState('loading');
+    detail.value = createPendingBookDetailState(BookDetailStatus.Loading);
     const outcome = await detailRequest.runAsync((signal) =>
       booksService.getBookAsync(id, { signal }),
     );
-    if (outcome.status === 'superseded') {
+    if (outcome.status === RequestStatus.Superseded) {
       return;
     }
 
-    if (outcome.status === 'failed') {
-      detail.value = createPendingBookDetailState('error');
+    if (outcome.status === RequestStatus.Failed) {
+      detail.value = createPendingBookDetailState(BookDetailStatus.Error);
     } else if (outcome.value) {
       detail.value = createReadyBookDetailState({ book: outcome.value });
     } else {
-      detail.value = createPendingBookDetailState('missing');
+      detail.value = createPendingBookDetailState(BookDetailStatus.Missing);
     }
   };
 
@@ -119,7 +121,7 @@ export const useBooksStore = defineStore('books', () => {
 
   const updateBookAsync = async (id: string, book: BookWriteRequest) => {
     const updated = await runAdminAsync((adminService) => adminService.updateBookAsync(id, book));
-    if (detail.value?.status === 'ready' && detail.value.book.id === id) {
+    if (detail.value?.status === BookDetailStatus.Ready && detail.value.book.id === id) {
       detail.value = createReadyBookDetailState({ book: updated });
     }
 

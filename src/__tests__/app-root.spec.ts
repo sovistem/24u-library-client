@@ -14,6 +14,7 @@ import { AnonymousApi, anonymousApiKey } from '@/api/api';
 import { i18n, primeVueLocale } from '@/i18n/app.i18n';
 import { routeTo } from '@/helpers/route-target.helper.ts';
 import { Breakpoint } from '@/enums/breakpoint.enum';
+import { LogoutResult } from '@/enums/logout-result.enum';
 import { routes } from '@/router/route.registry';
 import { scrollBehavior } from '@/helpers/scroll-behavior.helper.ts';
 import { clearAccessToken, saveAccessToken } from '@/helpers/access-token.helper';
@@ -130,7 +131,7 @@ describe('App', () => {
       expect(wrapper.find('.account-button').exists()).toBe(false);
 
       request.mockResolvedValueOnce({ status: 204, data: '' });
-      expect(await auth.logoutAsync()).toBe('signedOut');
+      expect(await auth.logoutAsync()).toBe(LogoutResult.SignedOut);
       await flushPromises();
       expect(wrapper.find('.account-avatar').exists()).toBe(false);
       expect(wrapper.get('.account-button').attributes('disabled')).toBeUndefined();

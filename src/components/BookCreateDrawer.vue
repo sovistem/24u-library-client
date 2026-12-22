@@ -1,60 +1,60 @@
 <script setup lang="ts">
-import Drawer from 'primevue/drawer'
-import { ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import Drawer from 'primevue/drawer';
+import { ref, useTemplateRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-import BookForm from '@/components/BookForm.vue'
-import { useDiscardConfirmation } from '@/composables/confirmation.composable'
-import { useUnsavedChanges } from '@/composables/unsaved-changes.composable'
-import type { BookDetail } from '@/model/dto/book-detail.response'
-import type { BookWriteRequest } from '@/model/dto/book-write.request'
-import { useAuthStore } from '@/stores/auth.store'
-import { useBooksStore } from '@/stores/books.store'
+import BookForm from '@/components/BookForm.vue';
+import { useDiscardConfirmation } from '@/composables/confirmation.composable';
+import { useUnsavedChanges } from '@/composables/unsaved-changes.composable';
+import type { BookDetail } from '@/model/dto/book-detail.response';
+import type { BookWriteRequest } from '@/model/dto/book-write.request';
+import { useAuthStore } from '@/stores/auth.store';
+import { useBooksStore } from '@/stores/books.store';
 
 const emit = defineEmits<{
   /** Sent after the drawer has hidden, with the book the server stored. */
-  created: [book: BookDetail]
+  created: [book: BookDetail];
   /** The leave animation finished, so the parent may unmount the drawer. */
-  closed: []
-}>()
+  closed: [];
+}>();
 
-const form = useTemplateRef('form')
-const visible = ref(true)
-let created: BookDetail | null = null
+const form = useTemplateRef('form');
+const visible = ref(true);
+let created: BookDetail | null = null;
 
-const { t } = useI18n()
-const authStore = useAuthStore()
-const booksStore = useBooksStore()
-const confirmDiscard = useDiscardConfirmation()
+const { t } = useI18n();
+const authStore = useAuthStore();
+const booksStore = useBooksStore();
+const confirmDiscard = useDiscardConfirmation();
 
-useUnsavedChanges(() => visible.value && Boolean(form.value?.dirty))
+useUnsavedChanges(() => visible.value && Boolean(form.value?.dirty));
 
 async function requestCloseAsync() {
   if (form.value?.submitting) {
-    return
+    return;
   }
 
   if (form.value?.dirty && !(await confirmDiscard())) {
-    return
+    return;
   }
 
-  visible.value = false
+  visible.value = false;
 }
 
 async function saveAsync(book: BookWriteRequest) {
-  created = await booksStore.createBookAsync(book)
+  created = await booksStore.createBookAsync(book);
 }
 
 function finishSaving() {
-  visible.value = false
+  visible.value = false;
 }
 
 function afterHide() {
   if (created) {
-    emit('created', created)
+    emit('created', created);
   }
 
-  emit('closed')
+  emit('closed');
 }
 
 // Logout wins over the dirty guard: sensitive admin input is dropped without asking.
@@ -62,10 +62,10 @@ watch(
   () => authStore.verifiedUser,
   (user) => {
     if (!user) {
-      visible.value = false
+      visible.value = false;
     }
   },
-)
+);
 </script>
 
 <template>

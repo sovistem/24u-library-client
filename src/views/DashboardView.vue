@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Card from 'primevue/card'
-import Skeleton from 'primevue/skeleton'
-import { onUnmounted } from 'vue'
-import { useI18n } from 'vue-i18n'
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Skeleton from 'primevue/skeleton';
+import { onUnmounted } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-import { routeTo } from '@/helpers/route-target.helper'
-import { useDashboardStore } from '@/stores/dashboard.store'
+import { routeTo } from '@/helpers/route-target.helper';
+import { useDashboardStore } from '@/stores/dashboard.store';
 
-const { t } = useI18n()
-const dashboardStore = useDashboardStore()
+const { t } = useI18n();
+const dashboardStore = useDashboardStore();
 
-void dashboardStore.loadStatisticsAsync()
+void dashboardStore.loadStatisticsAsync();
 
-onUnmounted(dashboardStore.cancelLoading)
+onUnmounted(dashboardStore.cancelLoading);
 </script>
 
 <template>
@@ -33,14 +33,12 @@ onUnmounted(dashboardStore.cancelLoading)
             <span
               class="visually-hidden"
               role="status"
-              >{{ t('common.loading') }}</span
-            >
+            >{{ t('common.loading') }}</span>
           </template>
           <span
             v-else-if="dashboardStore.totalBooks !== null"
             class="card-value"
-            >{{ dashboardStore.totalBooks }}</span
-          >
+          >{{ dashboardStore.totalBooks }}</span>
           <template v-else>
             {{ t('dashboard.loadError') }}
             <Button

@@ -1,48 +1,48 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-import CloseIcon from '@/components/icons/CloseIcon.vue'
-import StarIcon from '@/components/icons/StarIcon.vue'
+import CloseIcon from '@/components/icons/CloseIcon.vue';
+import StarIcon from '@/components/icons/StarIcon.vue';
 
 // Star rating from 0.5 to 5 in half steps; null means unrated. Works as one ARIA slider.
 // Attributes such as id, aria-label and aria-describedby go to the slider itself.
-defineOptions({ inheritAttrs: false })
+defineOptions({ inheritAttrs: false });
 
-const step = 0.5
-const max = 5
+const step = 0.5;
+const max = 5;
 
 interface Props {
-  disabled?: boolean
-  invalid?: boolean
+  disabled?: boolean;
+  invalid?: boolean;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
-const model = defineModel<number | null>({ required: true })
+const model = defineModel<number | null>({ required: true });
 
-const preview = ref<number | null>(null)
+const preview = ref<number | null>(null);
 
-const { t, n } = useI18n()
+const { t, n } = useI18n();
 
 function set(value: number | null) {
   if (props.disabled) {
-    return
+    return;
   }
 
-  model.value = value === null ? null : Math.min(max, Math.max(step, value))
+  model.value = value === null ? null : Math.min(max, Math.max(step, value));
 }
 
 // The left half of a star gives x.5, the right half a whole star.
 function valueAt(event: MouseEvent, star: number) {
-  const target = event.currentTarget as HTMLElement
-  const { left, width } = target.getBoundingClientRect()
+  const target = event.currentTarget as HTMLElement;
+  const { left, width } = target.getBoundingClientRect();
 
-  return event.clientX - left < width / 2 ? star - step : star
+  return event.clientX - left < width / 2 ? star - step : star;
 }
 
 function onKeydown(event: KeyboardEvent) {
-  const current = model.value ?? 0
+  const current = model.value ?? 0;
   const keys: Record<string, () => number | null> = {
     ArrowRight: () => current + step,
     ArrowUp: () => current + step,
@@ -52,20 +52,20 @@ function onKeydown(event: KeyboardEvent) {
     End: () => max,
     Delete: () => null,
     Backspace: () => null,
-  }
-  const next = keys[event.key]
+  };
+  const next = keys[event.key];
   if (!next) {
-    return
+    return;
   }
 
-  event.preventDefault()
-  set(next())
+  event.preventDefault();
+  set(next());
 }
 
-const shown = computed(() => preview.value ?? model.value ?? 0)
+const shown = computed(() => preview.value ?? model.value ?? 0);
 const valueText = computed(() =>
   model.value === null ? t('books.unrated') : t('books.ratingValue', { value: n(model.value) }),
-)
+);
 </script>
 
 <template>

@@ -1,40 +1,40 @@
-import { defineStore } from 'pinia'
-import { inject, ref } from 'vue'
+import { defineStore } from 'pinia';
+import { inject, ref } from 'vue';
 
-import { anonymousApiKey } from '@/api/api'
-import { createStatisticsService } from '@/api/services/statistics.service'
-import { createLatestRequest } from '@/helpers/latest-request.helper'
+import { anonymousApiKey } from '@/api/api';
+import { createStatisticsService } from '@/api/services/statistics.service';
+import { createLatestRequest } from '@/helpers/latest-request.helper';
 
 /** Dashboard statistics. */
 export const useDashboardStore = defineStore('dashboard', () => {
-  const api = inject(anonymousApiKey)
+  const api = inject(anonymousApiKey);
   if (!api) {
-    throw new Error('Missing anonymous API')
+    throw new Error('Missing anonymous API');
   }
 
-  const statisticsService = createStatisticsService(api)
+  const statisticsService = createStatisticsService(api);
 
-  const totalBooks = ref<number | null>(null)
-  const isLoading = ref(false)
-  const request = createLatestRequest()
+  const totalBooks = ref<number | null>(null);
+  const isLoading = ref(false);
+  const request = createLatestRequest();
 
   function cancelLoading() {
-    request.cancel()
-    isLoading.value = false
+    request.cancel();
+    isLoading.value = false;
   }
 
   const loadStatisticsAsync = async () => {
-    isLoading.value = true
+    isLoading.value = true;
     const outcome = await request.runAsync((signal) =>
       statisticsService.getStatisticsAsync({ signal }),
-    )
+    );
     if (outcome.status === 'superseded') {
-      return
+      return;
     }
 
-    isLoading.value = false
-    totalBooks.value = outcome.status === 'done' ? outcome.value.totalBooks : null
-  }
+    isLoading.value = false;
+    totalBooks.value = outcome.status === 'done' ? outcome.value.totalBooks : null;
+  };
 
-  return { totalBooks, isLoading, loadStatisticsAsync, cancelLoading }
-})
+  return { totalBooks, isLoading, loadStatisticsAsync, cancelLoading };
+});

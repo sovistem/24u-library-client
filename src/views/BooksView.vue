@@ -1,191 +1,191 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Column from 'primevue/column'
-import DataTable, { type DataTablePageEvent, type DataTableSortEvent } from 'primevue/datatable'
-import InputText from 'primevue/inputtext'
-import Skeleton from 'primevue/skeleton'
-import * as v from 'valibot'
-import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { RouterLink, stringifyQuery, useRoute, useRouter } from 'vue-router'
+import Button from 'primevue/button';
+import Column from 'primevue/column';
+import DataTable, { type DataTablePageEvent, type DataTableSortEvent } from 'primevue/datatable';
+import InputText from 'primevue/inputtext';
+import Skeleton from 'primevue/skeleton';
+import * as v from 'valibot';
+import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { RouterLink, stringifyQuery, useRoute, useRouter } from 'vue-router';
 
-import BookListExport from '@/components/BookListExport.vue'
-import BookListPrint from '@/components/BookListPrint.vue'
-import ChevronRightIcon from '@/components/icons/ChevronRightIcon.vue'
-import ImportIcon from '@/components/icons/ImportIcon.vue'
-import PlusIcon from '@/components/icons/PlusIcon.vue'
-import { useNotification } from '@/composables/notification.composable'
-import { normalizeBooksQuery } from '@/helpers/books-query.helper'
-import { routeTo } from '@/helpers/route-target.helper'
-import type { BookDetail } from '@/model/dto/book-detail.response'
-import { bookListQuerySchema } from '@/model/dto/book-list.request'
-import { Route } from '@/enums/route.enum'
-import { useAuthStore } from '@/stores/auth.store'
-import { useBooksStore } from '@/stores/books.store'
+import BookListExport from '@/components/BookListExport.vue';
+import BookListPrint from '@/components/BookListPrint.vue';
+import ChevronRightIcon from '@/components/icons/ChevronRightIcon.vue';
+import ImportIcon from '@/components/icons/ImportIcon.vue';
+import PlusIcon from '@/components/icons/PlusIcon.vue';
+import { useNotification } from '@/composables/notification.composable';
+import { normalizeBooksQuery } from '@/helpers/books-query.helper';
+import { routeTo } from '@/helpers/route-target.helper';
+import type { BookDetail } from '@/model/dto/book-detail.response';
+import { bookListQuerySchema } from '@/model/dto/book-list.request';
+import { Route } from '@/enums/route.enum';
+import { useAuthStore } from '@/stores/auth.store';
+import { useBooksStore } from '@/stores/books.store';
 
-const BookDetailDrawer = defineAsyncComponent(() => import('@/components/BookDetailDrawer.vue'))
-const BookCreateDrawer = defineAsyncComponent(() => import('@/components/BookCreateDrawer.vue'))
-const BookImportDialog = defineAsyncComponent(() => import('@/components/BookImportDialog.vue'))
+const BookDetailDrawer = defineAsyncComponent(() => import('@/components/BookDetailDrawer.vue'));
+const BookCreateDrawer = defineAsyncComponent(() => import('@/components/BookCreateDrawer.vue'));
+const BookImportDialog = defineAsyncComponent(() => import('@/components/BookImportDialog.vue'));
 
-const toolbar = useTemplateRef('toolbar')
-const catalogHeading = useTemplateRef('catalogHeading')
-const createOpen = ref(false)
-const importOpen = ref(false)
-const searchText = ref('')
-let searchTimer: number | undefined
-let detailTrigger: HTMLElement | null = null
+const toolbar = useTemplateRef('toolbar');
+const catalogHeading = useTemplateRef('catalogHeading');
+const createOpen = ref(false);
+const importOpen = ref(false);
+const searchText = ref('');
+let searchTimer: number | undefined;
+let detailTrigger: HTMLElement | null = null;
 
-const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
-const authStore = useAuthStore()
-const booksStore = useBooksStore()
-const notification = useNotification()
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const authStore = useAuthStore();
+const booksStore = useBooksStore();
+const notification = useNotification();
 
-void booksStore.loadCapabilitiesAsync()
+void booksStore.loadCapabilitiesAsync();
 
 onUnmounted(() => {
-  booksStore.cancelCapabilitiesRequest()
-  window.clearTimeout(searchTimer)
-  booksStore.cancelCatalogRequest()
-  booksStore.clearDetail()
-})
+  booksStore.cancelCapabilitiesRequest();
+  window.clearTimeout(searchTimer);
+  booksStore.cancelCatalogRequest();
+  booksStore.clearDetail();
+});
 
 function reloadCatalog() {
-  void booksStore.loadCatalogAsync(catalogQuery.value)
+  void booksStore.loadCatalogAsync(catalogQuery.value);
 }
 
 function bookCreated(book: BookDetail) {
-  notification.showSuccess(t('bookForm.created', { title: book.title }))
-  reloadCatalog()
+  notification.showSuccess(t('bookForm.created', { title: book.title }));
+  reloadCatalog();
 }
 
 // After a delete the current page may be empty; move to the last page that still has books.
 async function reloadAfterDeleteAsync() {
-  closeDetail()
-  await booksStore.loadCatalogAsync(catalogQuery.value)
-  const pagination = booksStore.catalog?.pagination
+  closeDetail();
+  await booksStore.loadCatalogAsync(catalogQuery.value);
+  const pagination = booksStore.catalog?.pagination;
   if (pagination && booksStore.catalog?.items.length === 0 && pagination.page > 1) {
-    const page = Math.max(pagination.totalPages, 1)
-    void router.replace(routeTo.books({ ...catalogQuery.value, page }))
+    const page = Math.max(pagination.totalPages, 1);
+    void router.replace(routeTo.books({ ...catalogQuery.value, page }));
   }
 }
 
 function focusAction(selector: string) {
-  toolbar.value?.querySelector<HTMLElement>(selector)?.focus()
+  toolbar.value?.querySelector<HTMLElement>(selector)?.focus();
 }
 
 function closeCreate() {
-  createOpen.value = false
-  focusAction('.add-button')
+  createOpen.value = false;
+  focusAction('.add-button');
 }
 
 function closeImport() {
-  importOpen.value = false
-  focusAction('.import-button')
+  importOpen.value = false;
+  focusAction('.import-button');
 }
 
 function scheduleSearch(value = '') {
-  searchText.value = value
-  window.clearTimeout(searchTimer)
-  const search = value.trim() || undefined
+  searchText.value = value;
+  window.clearTimeout(searchTimer);
+  const search = value.trim() || undefined;
   if (search === catalogQuery.value.search) {
-    return
+    return;
   }
 
   searchTimer = window.setTimeout(() => {
-    const { pageSize, sortBy, sortDirection } = catalogQuery.value
-    void router.replace(routeTo.books({ search, pageSize, sortBy, sortDirection }))
-  }, 300)
+    const { pageSize, sortBy, sortDirection } = catalogQuery.value;
+    void router.replace(routeTo.books({ search, pageSize, sortBy, sortDirection }));
+  }, 300);
 }
 
 function changePage(event: DataTablePageEvent) {
-  const page = event.rows === parameters.value.pageSize ? event.page + 1 : 1
-  void router.push(routeTo.books({ ...catalogQuery.value, page, pageSize: event.rows }))
+  const page = event.rows === parameters.value.pageSize ? event.page + 1 : 1;
+  void router.push(routeTo.books({ ...catalogQuery.value, page, pageSize: event.rows }));
 }
 
 function changeSort(event: DataTableSortEvent) {
-  const sortBy = event.sortField
+  const sortBy = event.sortField;
   if (!v.is(bookListQuerySchema.entries.sortBy, sortBy)) {
-    return
+    return;
   }
 
-  const sortDirection = event.sortOrder === -1 ? 'desc' : 'asc'
-  void router.push(routeTo.books({ ...catalogQuery.value, page: 1, sortBy, sortDirection }))
+  const sortDirection = event.sortOrder === -1 ? 'desc' : 'asc';
+  void router.push(routeTo.books({ ...catalogQuery.value, page: 1, sortBy, sortDirection }));
 }
 
 function finishClosingDetail() {
   if (bookId.value) {
-    return
+    return;
   }
 
-  booksStore.clearDetail()
-  const target = detailTrigger?.isConnected ? detailTrigger : catalogHeading.value
-  target?.focus({ preventScroll: true })
+  booksStore.clearDetail();
+  const target = detailTrigger?.isConnected ? detailTrigger : catalogHeading.value;
+  target?.focus({ preventScroll: true });
 }
 
 function closeDetail() {
   if (!bookId.value) {
-    return
+    return;
   }
 
-  const catalog = routeTo.books(catalogQuery.value)
+  const catalog = routeTo.books(catalogQuery.value);
   if (router.options.history.state.back === router.resolve(catalog).fullPath) {
-    router.back()
+    router.back();
   } else {
-    void router.replace(catalog)
+    void router.replace(catalog);
   }
 }
 
-const catalogQuery = computed(() => normalizeBooksQuery(route.query))
-const parameters = computed(() => v.parse(bookListQuerySchema, catalogQuery.value))
-const bookId = computed(() => (route.name === Route.BookDetail ? route.params.id : undefined))
+const catalogQuery = computed(() => normalizeBooksQuery(route.query));
+const parameters = computed(() => v.parse(bookListQuerySchema, catalogQuery.value));
+const bookId = computed(() => (route.name === Route.BookDetail ? route.params.id : undefined));
 const pageSizes = computed(() => {
-  const sizes = [10, 20, 50, 100]
+  const sizes = [10, 20, 50, 100];
   if (!sizes.includes(parameters.value.pageSize)) {
-    sizes.push(parameters.value.pageSize)
+    sizes.push(parameters.value.pageSize);
   }
 
-  return sizes.sort((a, b) => a - b)
-})
+  return sizes.sort((a, b) => a - b);
+});
 
 // Print and export work on the whole result, so they wait for results and a settled search.
 const listActionsDisabled = computed(
   () =>
     !booksStore.catalog?.pagination.totalItems ||
     searchText.value.trim() !== (catalogQuery.value.search ?? ''),
-)
+);
 
 // While a page loads, placeholder rows keep the table height stable (capped to stay light).
-const showSkeleton = computed(() => booksStore.catalogLoading && !booksStore.catalog)
+const showSkeleton = computed(() => booksStore.catalogLoading && !booksStore.catalog);
 const skeletonRows = computed(() =>
   Array.from({ length: Math.min(parameters.value.pageSize, 10) }, (_, index) => ({
     id: `skeleton-${index}`,
   })),
-)
+);
 
 watch(
   catalogQuery,
   (query, previous) => {
-    window.clearTimeout(searchTimer)
-    searchText.value = query.search ?? ''
-    const key = stringifyQuery(query)
+    window.clearTimeout(searchTimer);
+    searchText.value = query.search ?? '';
+    const key = stringifyQuery(query);
     if (stringifyQuery(route.query) !== key) {
       const target =
         route.name === Route.BookDetail
           ? routeTo.bookDetail(route.params.id, query)
-          : routeTo.books(query)
-      void router.replace({ ...target, hash: route.hash })
+          : routeTo.books(query);
+      void router.replace({ ...target, hash: route.hash });
     }
 
     // Only the catalog parameters matter when opening or closing a detail.
     if (!previous || stringifyQuery(previous) !== key) {
-      detailTrigger = null
-      void booksStore.loadCatalogAsync(query)
+      detailTrigger = null;
+      void booksStore.loadCatalogAsync(query);
     }
   },
   { immediate: true },
-)
+);
 </script>
 
 <template>

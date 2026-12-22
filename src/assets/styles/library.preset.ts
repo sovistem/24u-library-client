@@ -1,5 +1,5 @@
-import { definePreset } from '@primeuix/themes'
-import Aura from '@primeuix/themes/aura'
+import { definePreset } from '@primeuix/themes';
+import Aura from '@primeuix/themes/aura';
 
 /** PrimeVue theme preset of the application. */
 export const libraryPreset = definePreset(Aura, {
@@ -43,4 +43,4 @@ export const libraryPreset = definePreset(Aura, {
       },
     },
   },
-})
+});

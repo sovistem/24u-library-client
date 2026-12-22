@@ -1,29 +1,29 @@
-import { useConfirm } from 'primevue/useconfirm'
-import { useI18n } from 'vue-i18n'
+import { useConfirm } from 'primevue/useconfirm';
+import { useI18n } from 'vue-i18n';
 
 type ConfirmationOptions = {
-  header: string
-  message: string
-  acceptLabel: string
-  rejectLabel: string
-  danger?: boolean
-}
+  header: string;
+  message: string;
+  acceptLabel: string;
+  rejectLabel: string;
+  danger?: boolean;
+};
 
 /** Promise wrapper over the shared ConfirmDialog; closing it any other way counts as rejection. */
 export function useConfirmation() {
-  const confirm = useConfirm()
+  const confirm = useConfirm();
 
   return (options: ConfirmationOptions) =>
     new Promise<boolean>((resolve) => {
-      let settled = false
+      let settled = false;
       const settle = (accepted: boolean) => {
         if (settled) {
-          return
+          return;
         }
 
-        settled = true
-        resolve(accepted)
-      }
+        settled = true;
+        resolve(accepted);
+      };
 
       confirm.require({
         header: options.header,
@@ -37,14 +37,14 @@ export function useConfirmation() {
         accept: () => settle(true),
         reject: () => settle(false),
         onHide: () => settle(false),
-      })
-    })
+      });
+    });
 }
 
 /** Shared question before unsaved form changes are thrown away. */
 export function useDiscardConfirmation() {
-  const { t } = useI18n()
-  const confirm = useConfirmation()
+  const { t } = useI18n();
+  const confirm = useConfirmation();
 
   return () =>
     confirm({
@@ -53,5 +53,5 @@ export function useDiscardConfirmation() {
       acceptLabel: t('bookForm.discard'),
       rejectLabel: t('bookForm.keepEditing'),
       danger: true,
-    })
+    });
 }

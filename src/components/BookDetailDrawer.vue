@@ -1,112 +1,112 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Drawer from 'primevue/drawer'
-import Skeleton from 'primevue/skeleton'
-import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import Button from 'primevue/button';
+import Drawer from 'primevue/drawer';
+import Skeleton from 'primevue/skeleton';
+import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-import { ApiError } from '@/api/api-error.class'
-import { toApiResultAsync } from '@/helpers/result.helper'
-import PencilIcon from '@/components/icons/PencilIcon.vue'
-import StarIcon from '@/components/icons/StarIcon.vue'
-import TrashIcon from '@/components/icons/TrashIcon.vue'
-import { useConfirmation, useDiscardConfirmation } from '@/composables/confirmation.composable'
-import { useNotification } from '@/composables/notification.composable'
-import { useUnsavedChanges } from '@/composables/unsaved-changes.composable'
-import type { BookWriteRequest } from '@/model/dto/book-write.request'
-import { useAuthStore } from '@/stores/auth.store'
-import { useBooksStore } from '@/stores/books.store'
+import { ApiError } from '@/api/api-error.class';
+import { toApiResultAsync } from '@/helpers/result.helper';
+import PencilIcon from '@/components/icons/PencilIcon.vue';
+import StarIcon from '@/components/icons/StarIcon.vue';
+import TrashIcon from '@/components/icons/TrashIcon.vue';
+import { useConfirmation, useDiscardConfirmation } from '@/composables/confirmation.composable';
+import { useNotification } from '@/composables/notification.composable';
+import { useUnsavedChanges } from '@/composables/unsaved-changes.composable';
+import type { BookWriteRequest } from '@/model/dto/book-write.request';
+import { useAuthStore } from '@/stores/auth.store';
+import { useBooksStore } from '@/stores/books.store';
 
-const BookForm = defineAsyncComponent(() => import('@/components/BookForm.vue'))
+const BookForm = defineAsyncComponent(() => import('@/components/BookForm.vue'));
 
 interface Props {
-  id?: string
+  id?: string;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
   /** The user asked to close (and confirmed leaving unsaved edits); the parent hides the drawer. */
-  close: []
+  close: [];
   /** The leave animation finished, so the parent may unmount the drawer. */
-  closed: []
+  closed: [];
   /** The book was saved; the parent should reload anything that shows it. */
-  changed: []
+  changed: [];
   /** The book is gone, deleted now or already missing on the server. */
-  deleted: []
-}>()
+  deleted: [];
+}>();
 
-const form = useTemplateRef('form')
-const header = useTemplateRef('header')
-const editing = ref(false)
-const deleting = ref(false)
+const form = useTemplateRef('form');
+const header = useTemplateRef('header');
+const editing = ref(false);
+const deleting = ref(false);
 
-const { t, n } = useI18n()
-const authStore = useAuthStore()
-const booksStore = useBooksStore()
-const confirm = useConfirmation()
-const confirmDiscard = useDiscardConfirmation()
-const notification = useNotification()
+const { t, n } = useI18n();
+const authStore = useAuthStore();
+const booksStore = useBooksStore();
+const confirm = useConfirmation();
+const confirmDiscard = useDiscardConfirmation();
+const notification = useNotification();
 
-useUnsavedChanges(() => editing.value && Boolean(form.value?.dirty))
+useUnsavedChanges(() => editing.value && Boolean(form.value?.dirty));
 
 function focusEditButton() {
-  header.value?.querySelector<HTMLElement>('.edit-button')?.focus()
+  header.value?.querySelector<HTMLElement>('.edit-button')?.focus();
 }
 
 function loadDetail() {
-  editing.value = false
+  editing.value = false;
   if (props.id) {
-    void booksStore.loadDetailAsync(props.id)
+    void booksStore.loadDetailAsync(props.id);
   } else {
-    booksStore.cancelDetailRequest()
+    booksStore.cancelDetailRequest();
   }
 }
 
 async function leaveEditingAsync() {
   if (form.value?.submitting) {
-    return false
+    return false;
   }
 
   if (form.value?.dirty && !(await confirmDiscard())) {
-    return false
+    return false;
   }
 
-  editing.value = false
-  await nextTick()
-  focusEditButton()
+  editing.value = false;
+  await nextTick();
+  focusEditButton();
 
-  return true
+  return true;
 }
 
 async function requestCloseAsync() {
   if (editing.value && !(await leaveEditingAsync())) {
-    return
+    return;
   }
 
-  emit('close')
+  emit('close');
 }
 
 async function saveAsync(changes: BookWriteRequest) {
   if (!book.value) {
-    return
+    return;
   }
 
-  await booksStore.updateBookAsync(book.value.id, changes)
+  await booksStore.updateBookAsync(book.value.id, changes);
 }
 
 async function finishSavingAsync() {
-  editing.value = false
-  notification.showSuccess(t('bookForm.updated'))
-  emit('changed')
-  await nextTick()
-  focusEditButton()
+  editing.value = false;
+  notification.showSuccess(t('bookForm.updated'));
+  emit('changed');
+  await nextTick();
+  focusEditButton();
 }
 
 async function deleteAsync() {
-  const current = book.value
+  const current = book.value;
   if (!current || deleting.value) {
-    return
+    return;
   }
 
   const accepted = await confirm({
@@ -115,48 +115,50 @@ async function deleteAsync() {
     acceptLabel: t('bookDelete.confirm'),
     rejectLabel: t('common.cancel'),
     danger: true,
-  })
+  });
   if (!accepted) {
-    return
+    return;
   }
 
-  deleting.value = true
+  deleting.value = true;
   const result = await toApiResultAsync(booksStore.deleteBookAsync(current.id)).finally(() => {
-    deleting.value = false
-  })
+    deleting.value = false;
+  });
 
   if (result.success) {
-    notification.showSuccess(t('bookDelete.done', { title: current.title }))
-    emit('deleted')
+    notification.showSuccess(t('bookDelete.done', { title: current.title }));
+    emit('deleted');
 
-    return
+    return;
   }
 
   // 404 means the book is already gone, which is the requested outcome.
   if (ApiError.matches(result.error, 404, 'NOT_FOUND')) {
-    notification.showSuccess(t('bookDelete.alreadyGone'))
-    emit('deleted')
+    notification.showSuccess(t('bookDelete.alreadyGone'));
+    emit('deleted');
   } else if (ApiError.isOutcomeUnknown(result.error)) {
-    notification.showError(t('bookDelete.outcomeUnknown'))
+    notification.showError(t('bookDelete.outcomeUnknown'));
   } else {
-    notification.showError(t('bookDelete.failed'))
+    notification.showError(t('bookDelete.failed'));
   }
 }
 
-const book = computed(() => (booksStore.detail?.status === 'ready' ? booksStore.detail.book : null))
-const canManage = computed(() => Boolean(authStore.verifiedUser && book.value))
+const book = computed(() =>
+  booksStore.detail?.status === 'ready' ? booksStore.detail.book : null,
+);
+const canManage = computed(() => Boolean(authStore.verifiedUser && book.value));
 
-watch(() => props.id, loadDetail, { immediate: true })
+watch(() => props.id, loadDetail, { immediate: true });
 
 // Logout drops the admin form; the public detail stays visible.
 watch(
   () => authStore.verifiedUser,
   (user) => {
     if (!user) {
-      editing.value = false
+      editing.value = false;
     }
   },
-)
+);
 </script>
 
 <template>

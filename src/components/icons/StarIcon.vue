@@ -1,9 +1,9 @@
 <script setup lang="ts">
 interface Props {
-  value: number
+  value: number;
 }
 
-defineProps<Props>()
+defineProps<Props>();
 </script>
 
 <template>

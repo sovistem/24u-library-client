@@ -1,10 +1,10 @@
-import * as v from 'valibot'
+import * as v from 'valibot';
 
 // Mirrors BookWriteValidator (API_DESIGN §6.1). The server validates again and stays authoritative.
-const textLimit = 255
+const textLimit = 255;
 
 function normalizeText(value: string) {
-  return value.replace(/\s+/gu, ' ').trim()
+  return value.replace(/\s+/gu, ' ').trim();
 }
 
 const requiredText = v.pipe(
@@ -12,11 +12,11 @@ const requiredText = v.pipe(
   v.maxLength(textLimit),
   v.transform(normalizeText),
   v.nonEmpty(),
-)
+);
 
 /** Current year in UTC, the upper bound for a publication year. */
 export function currentUtcYear() {
-  return new Date().getUTCFullYear()
+  return new Date().getUTCFullYear();
 }
 
 /** Request body for creating or updating a book. */
@@ -46,7 +46,7 @@ export const bookWriteSchema = v.object({
     v.nullable(v.pipe(v.number(), v.minValue(0.5), v.maxValue(5), v.multipleOf(0.5))),
     null,
   ),
-})
+});
 
 /** Normalised book create/update request body. */
-export type BookWriteRequest = v.InferOutput<typeof bookWriteSchema>
+export type BookWriteRequest = v.InferOutput<typeof bookWriteSchema>;

@@ -1,6 +1,6 @@
-import { createI18n } from 'vue-i18n'
+import { createI18n } from 'vue-i18n';
 
-import cs from '@/i18n/locales/cs.json'
+import cs from '@/i18n/locales/cs.json';
 
 /** Application i18n instance (Czech). */
 export const i18n = createI18n({
@@ -8,7 +8,7 @@ export const i18n = createI18n({
   locale: 'cs',
   fallbackLocale: false,
   messages: { cs },
-})
+});
 
 /** PrimeVue component texts for the application locale. */
 export const primeVueLocale = {
@@ -18,4 +18,4 @@ export const primeVueLocale = {
     nextPageLabel: i18n.global.t('books.nextPage'),
     rowsPerPageLabel: i18n.global.t('books.rowsPerPage'),
   },
-}
+};

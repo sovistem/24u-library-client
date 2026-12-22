@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import ConfirmDialog from 'primevue/confirmdialog'
-import Toast from 'primevue/toast'
-import { useI18n } from 'vue-i18n'
+import ConfirmDialog from 'primevue/confirmdialog';
+import Toast from 'primevue/toast';
+import { useI18n } from 'vue-i18n';
 
-import AppLayout from '@/layouts/AppLayout.vue'
+import AppLayout from '@/layouts/AppLayout.vue';
 
-const { t, locale } = useI18n()
-document.documentElement.lang = locale.value
-document.title = t('app.title')
+const { t, locale } = useI18n();
+document.documentElement.lang = locale.value;
+document.title = t('app.title');
 </script>
 
 <template>

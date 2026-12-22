@@ -1,4 +1,4 @@
-import * as v from 'valibot'
+import * as v from 'valibot';
 
 /** Query parameters of `GET /api/books`, with server defaults. */
 export const bookListQuerySchema = v.object({
@@ -7,7 +7,7 @@ export const bookListQuerySchema = v.object({
   search: v.optional(v.pipe(v.string(), v.trim(), v.maxCodePoints(255))),
   sortBy: v.optional(v.picklist(['title', 'author', 'publicationYear']), 'title'),
   sortDirection: v.optional(v.picklist(['asc', 'desc']), 'asc'),
-})
+});
 
 /** Book list query as the caller may pass it (every field optional). */
-export type BooksQuery = v.InferInput<typeof bookListQuerySchema>
+export type BooksQuery = v.InferInput<typeof bookListQuerySchema>;

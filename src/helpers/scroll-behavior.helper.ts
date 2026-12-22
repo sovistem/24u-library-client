@@ -1,21 +1,21 @@
-import type { RouterScrollBehavior } from 'vue-router'
+import type { RouterScrollBehavior } from 'vue-router';
 
-import { Route } from '@/enums/route.enum'
+import { Route } from '@/enums/route.enum';
 
 function isCatalog(name: Route | undefined) {
-  return name === Route.Books || name === Route.BookDetail
+  return name === Route.Books || name === Route.BookDetail;
 }
 
 /** Router scroll behaviour: restore saved positions, otherwise scroll to top. */
 export const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) => {
   if (savedPosition) {
-    return savedPosition
+    return savedPosition;
   }
 
   // The detail overlays the existing catalog. Leave its viewport untouched.
   if (isCatalog(from.name) && isCatalog(to.name)) {
-    return false
+    return false;
   }
 
-  return { left: 0, top: 0 }
-}
+  return { left: 0, top: 0 };
+};

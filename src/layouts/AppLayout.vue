@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import Avatar from 'primevue/avatar'
-import Menu from 'primevue/menu'
-import type { MenuItem } from 'primevue/menuitem'
+import Avatar from 'primevue/avatar';
+import Menu from 'primevue/menu';
+import type { MenuItem } from 'primevue/menuitem';
 import {
   computed,
   defineAsyncComponent,
@@ -10,111 +10,113 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
-} from 'vue'
-import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+} from 'vue';
+import { useI18n } from 'vue-i18n';
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 
-import { useDiscardConfirmation } from '@/composables/confirmation.composable'
-import { useNotification } from '@/composables/notification.composable'
-import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable'
-import { routeTo } from '@/helpers/route-target.helper'
-import { Route } from '@/enums/route.enum'
-import { useAuthStore } from '@/stores/auth.store'
-import { useLayoutStore } from '@/stores/layout.store'
+import { useDiscardConfirmation } from '@/composables/confirmation.composable';
+import { useNotification } from '@/composables/notification.composable';
+import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable';
+import { routeTo } from '@/helpers/route-target.helper';
+import { Route } from '@/enums/route.enum';
+import { useAuthStore } from '@/stores/auth.store';
+import { useLayoutStore } from '@/stores/layout.store';
 
-const LoginDialog = defineAsyncComponent(() => import('@/components/LoginDialog.vue'))
+const LoginDialog = defineAsyncComponent(() => import('@/components/LoginDialog.vue'));
 
-const root = useTemplateRef('root')
-const account = useTemplateRef<HTMLElement>('account')
-const accountMenu = useTemplateRef<InstanceType<typeof Menu>>('accountMenu')
-const loginVisible = ref(false)
+const root = useTemplateRef('root');
+const account = useTemplateRef<HTMLElement>('account');
+const accountMenu = useTemplateRef<InstanceType<typeof Menu>>('accountMenu');
+const loginVisible = ref(false);
 
-const { t } = useI18n()
-const route = useRoute()
-const router = useRouter()
-const authStore = useAuthStore()
-const layoutStore = useLayoutStore()
-const notification = useNotification()
-const confirmDiscard = useDiscardConfirmation()
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const authStore = useAuthStore();
+const layoutStore = useLayoutStore();
+const notification = useNotification();
+const confirmDiscard = useDiscardConfirmation();
 
 const removeGuard = router.beforeEach(() => {
   if (!guarded()) {
-    return true
+    return true;
   }
 
-  return confirmDiscard()
-})
+  return confirmDiscard();
+});
 
 onMounted(() => {
   if (root.value) {
-    layoutStore.observe(root.value)
+    layoutStore.observe(root.value);
   }
 
-  window.addEventListener('beforeunload', warnBeforeUnload)
-})
+  window.addEventListener('beforeunload', warnBeforeUnload);
+});
 
 onUnmounted(() => {
-  layoutStore.disconnect()
-  removeGuard()
-  window.removeEventListener('beforeunload', warnBeforeUnload)
-})
+  layoutStore.disconnect();
+  removeGuard();
+  window.removeEventListener('beforeunload', warnBeforeUnload);
+});
 
 // Unsaved admin input is guarded only while signed in; logout always wins and drops it.
 function guarded() {
-  return Boolean(authStore.verifiedUser) && hasUnsavedChanges()
+  return Boolean(authStore.verifiedUser) && hasUnsavedChanges();
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (guarded()) {
-    event.preventDefault()
+    event.preventDefault();
   }
 }
 
 async function logoutAsync() {
-  const result = await authStore.logoutAsync()
+  const result = await authStore.logoutAsync();
   if (result === 'conflict') {
     // The server kept the session, so the avatar stays and the user is told why.
-    notification.showWarning(t('auth.logoutConflict'))
+    notification.showWarning(t('auth.logoutConflict'));
 
-    return
+    return;
   }
 
   // The login button replaces the avatar; keep keyboard focus in the header.
-  await nextTick()
-  account.value?.focus()
+  await nextTick();
+  account.value?.focus();
   if (result === 'signedOut') {
-    notification.showSuccess(t('auth.loggedOut'))
+    notification.showSuccess(t('auth.loggedOut'));
   } else {
-    notification.showWarning(t('auth.logoutUnconfirmed'))
+    notification.showWarning(t('auth.logoutUnconfirmed'));
   }
 }
 
 function closeLogin() {
-  loginVisible.value = false
-  account.value?.focus()
+  loginVisible.value = false;
+  account.value?.focus();
 }
 
-const isBooksSection = computed(() => route.name === Route.Books || route.name === Route.BookDetail)
+const isBooksSection = computed(
+  () => route.name === Route.Books || route.name === Route.BookDetail,
+);
 const displayName = computed(() => {
-  const user = authStore.verifiedUser
+  const user = authStore.verifiedUser;
   if (!user) {
-    return ''
+    return '';
   }
 
-  return `${user.givenNames} ${user.familyName}`.trim() || user.username
-})
+  return `${user.givenNames} ${user.familyName}`.trim() || user.username;
+});
 const initials = computed(() =>
   displayName.value
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part.charAt(0).toLocaleUpperCase())
     .join(''),
-)
+);
 const accountItems = computed<MenuItem[]>(() => [
   { label: displayName.value, disabled: true },
   { separator: true },
   { label: t('auth.logout'), disabled: authStore.loggingOut, command: () => void logoutAsync() },
-])
+]);
 </script>
 
 <template>

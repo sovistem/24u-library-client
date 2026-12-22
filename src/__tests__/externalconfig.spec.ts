@@ -1,28 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readExternalConfig } from '@/externalconfig'
+import { readExternalConfig } from '@/externalconfig';
 
 afterEach(() => {
-  vi.unstubAllGlobals()
-  document.body.replaceChildren()
-})
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
 
 describe('runtime configuration', () => {
   it.each(['http://localhost:8080', 'https://api.test.com', 'http://[::1]:8080'])(
     'accepts %s',
     (apiOrigin) => {
-      vi.stubGlobal('config', { apiOrigin })
-      expect(readExternalConfig()).toEqual({ valid: true, config: { apiOrigin } })
+      vi.stubGlobal('config', { apiOrigin });
+      expect(readExternalConfig()).toEqual({ valid: true, config: { apiOrigin } });
     },
-  )
+  );
 
   it('normalizes the host and default port without adding a trailing slash', () => {
-    vi.stubGlobal('config', { apiOrigin: 'https://API.Test.com:443' })
+    vi.stubGlobal('config', { apiOrigin: 'https://API.Test.com:443' });
     expect(readExternalConfig()).toEqual({
       valid: true,
       config: { apiOrigin: 'https://api.test.com' },
-    })
-  })
+    });
+  });
 
   it.each([
     undefined,
@@ -41,17 +41,17 @@ describe('runtime configuration', () => {
     'https://example.com:',
     'https://example.com\\api',
   ])('rejects invalid apiOrigin %s', (apiOrigin) => {
-    vi.stubGlobal('config', { apiOrigin })
-    expect(readExternalConfig()).toEqual({ valid: false, error: 'config.invalidApiOrigin' })
-  })
+    vi.stubGlobal('config', { apiOrigin });
+    expect(readExternalConfig()).toEqual({ valid: false, error: 'config.invalidApiOrigin' });
+  });
 
   it('stops startup and shows a Czech error when the script is missing', async () => {
-    const root = document.createElement('div')
-    root.id = 'app'
-    document.body.append(root)
-    await import('@/main')
-    expect(root.getAttribute('role')).toBe('alert')
-    expect(root.textContent).toContain('Konfigurace aplikace chybí')
-    expect(root.hasAttribute('data-v-app')).toBe(false)
-  })
-})
+    const root = document.createElement('div');
+    root.id = 'app';
+    document.body.append(root);
+    await import('@/main');
+    expect(root.getAttribute('role')).toBe('alert');
+    expect(root.textContent).toContain('Konfigurace aplikace chybí');
+    expect(root.hasAttribute('data-v-app')).toBe(false);
+  });
+});

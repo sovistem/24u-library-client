@@ -3,35 +3,35 @@ export type RequestOutcome<Result> =
   | { status: 'done'; value: Result }
   | { status: 'failed' }
   // A newer request or a cancel replaced this one; its result must be ignored.
-  | { status: 'superseded' }
+  | { status: 'superseded' };
 
 /** Keeps only the latest request alive: starting a new one or cancelling aborts the previous. */
 export function createLatestRequest() {
-  let controller: AbortController | undefined
+  let controller: AbortController | undefined;
 
   function cancel() {
-    controller?.abort()
-    controller = undefined
+    controller?.abort();
+    controller = undefined;
   }
 
   async function runAsync<Result>(
     task: (signal: AbortSignal) => Promise<Result>,
   ): Promise<RequestOutcome<Result>> {
-    cancel()
-    const current = new AbortController()
-    controller = current
+    cancel();
+    const current = new AbortController();
+    controller = current;
     try {
-      const value = await task(current.signal)
+      const value = await task(current.signal);
 
-      return current.signal.aborted ? { status: 'superseded' } : { status: 'done', value }
+      return current.signal.aborted ? { status: 'superseded' } : { status: 'done', value };
     } catch {
-      return current.signal.aborted ? { status: 'superseded' } : { status: 'failed' }
+      return current.signal.aborted ? { status: 'superseded' } : { status: 'failed' };
     } finally {
       if (controller === current) {
-        controller = undefined
+        controller = undefined;
       }
     }
   }
 
-  return { runAsync, cancel }
+  return { runAsync, cancel };
 }

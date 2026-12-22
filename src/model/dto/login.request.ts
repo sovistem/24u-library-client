@@ -1,4 +1,4 @@
-import * as v from 'valibot'
+import * as v from 'valibot';
 
 /** Request body of `POST /api/auth/login`. */
 export const loginSchema = v.object({
@@ -9,7 +9,7 @@ export const loginSchema = v.object({
     v.check((value) => !value.includes('\n')),
   ),
   password: v.pipe(v.string(), v.regex(/\S/)),
-})
+});
 
 /** Login credentials. */
-export type LoginRequest = v.InferOutput<typeof loginSchema>
+export type LoginRequest = v.InferOutput<typeof loginSchema>;

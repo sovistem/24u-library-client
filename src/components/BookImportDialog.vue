@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Dialog from 'primevue/dialog'
-import { computed, ref, useId, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import { computed, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-import { ApiError } from '@/api/api-error.class'
-import type { BookImportResult } from '@/model/dto/book-import.response'
-import { useAuthStore } from '@/stores/auth.store'
-import { useBooksStore } from '@/stores/books.store'
+import { ApiError } from '@/api/api-error.class';
+import type { BookImportResult } from '@/model/dto/book-import.response';
+import { useAuthStore } from '@/stores/auth.store';
+import { useBooksStore } from '@/stores/books.store';
 
 const fieldLabels: Record<string, string> = {
   title: 'books.title',
@@ -18,58 +18,58 @@ const fieldLabels: Record<string, string> = {
   annotation: 'books.annotation',
   author: 'books.author',
   book: 'bookImport.item',
-}
+};
 
 const emit = defineEmits<{
   /** At least one book was imported, so the list is stale. */
-  imported: []
+  imported: [];
   /** The leave animation finished, so the parent may unmount the dialog. */
-  closed: []
-}>()
+  closed: [];
+}>();
 
-const visible = ref(true)
-const file = ref<File | null>(null)
-const fileError = ref<string | null>(null)
-const checking = ref(false)
-const importing = ref(false)
-const failure = ref<string | null>(null)
-const result = ref<BookImportResult | null>(null)
+const visible = ref(true);
+const file = ref<File | null>(null);
+const fileError = ref<string | null>(null);
+const checking = ref(false);
+const importing = ref(false);
+const failure = ref<string | null>(null);
+const result = ref<BookImportResult | null>(null);
 
-const { t, n, te } = useI18n()
-const authStore = useAuthStore()
-const booksStore = useBooksStore()
-const inputId = useId()
-const hintId = inputId + '-hint'
+const { t, n, te } = useI18n();
+const authStore = useAuthStore();
+const booksStore = useBooksStore();
+const inputId = useId();
+const hintId = inputId + '-hint';
 
 function fieldLabel(path: string) {
-  return fieldLabels[path] ? t(fieldLabels[path]) : path
+  return fieldLabels[path] ? t(fieldLabels[path]) : path;
 }
 
 function codeLabel(code: string) {
   return te(`bookImport.codes.${code}`)
     ? t(`bookImport.codes.${code}`)
-    : t('bookImport.codes.other')
+    : t('bookImport.codes.other');
 }
 
 function formatSize(bytes: number) {
-  return n(bytes / (1024 * 1024), { maximumFractionDigits: 1 }) + ' MB'
+  return n(bytes / (1024 * 1024), { maximumFractionDigits: 1 }) + ' MB';
 }
 
 // A quick local check for obvious mistakes; the server validates the file independently.
 async function checkFileAsync(selected: File): Promise<string | null> {
   if (selected.size === 0) {
-    return 'bookImport.errors.empty'
+    return 'bookImport.errors.empty';
   }
 
   if (limits.value && selected.size > limits.value.maxFileSizeBytes) {
-    return 'bookImport.errors.tooLarge'
+    return 'bookImport.errors.tooLarge';
   }
 
-  let content: unknown
+  let content: unknown;
   try {
-    content = JSON.parse(await selected.text())
+    content = JSON.parse(await selected.text());
   } catch {
-    return 'bookImport.errors.invalidJson'
+    return 'bookImport.errors.invalidJson';
   }
 
   if (
@@ -79,106 +79,106 @@ async function checkFileAsync(selected: File): Promise<string | null> {
     !('books' in content) ||
     !Array.isArray(content.books)
   ) {
-    return 'bookImport.errors.invalidEnvelope'
+    return 'bookImport.errors.invalidEnvelope';
   }
 
   if (content.schemaVersion !== 1) {
-    return 'bookImport.errors.unsupportedVersion'
+    return 'bookImport.errors.unsupportedVersion';
   }
 
   if (limits.value && content.books.length > limits.value.maxItems) {
-    return 'bookImport.errors.tooManyItems'
+    return 'bookImport.errors.tooManyItems';
   }
 
-  return null
+  return null;
 }
 
 async function selectFileAsync(event: Event) {
-  const selected = (event.target as HTMLInputElement).files?.[0] ?? null
-  file.value = null
-  failure.value = null
-  result.value = null
-  fileError.value = null
+  const selected = (event.target as HTMLInputElement).files?.[0] ?? null;
+  file.value = null;
+  failure.value = null;
+  result.value = null;
+  fileError.value = null;
   if (!selected) {
-    return
+    return;
   }
 
-  checking.value = true
+  checking.value = true;
   try {
-    fileError.value = await checkFileAsync(selected)
+    fileError.value = await checkFileAsync(selected);
     if (!fileError.value) {
-      file.value = selected
+      file.value = selected;
     }
   } finally {
-    checking.value = false
+    checking.value = false;
   }
 }
 
 function describeFailure(error: unknown) {
   if (ApiError.isOutcomeUnknown(error)) {
-    return 'bookImport.errors.outcomeUnknown'
+    return 'bookImport.errors.outcomeUnknown';
   }
 
   if (!(error instanceof ApiError)) {
-    return 'bookImport.errors.failed'
+    return 'bookImport.errors.failed';
   }
 
   switch (error.status) {
     case 400:
-      return 'bookImport.errors.invalidJson'
+      return 'bookImport.errors.invalidJson';
     case 401:
-      return 'bookForm.sessionExpired'
+      return 'bookForm.sessionExpired';
     case 413:
-      return 'bookImport.errors.tooLarge'
+      return 'bookImport.errors.tooLarge';
     case 422: {
-      const codes = Object.values(error.fieldErrors ?? {}).flat()
+      const codes = Object.values(error.fieldErrors ?? {}).flat();
       if (codes.includes('TOO_MANY_ITEMS')) {
-        return 'bookImport.errors.tooManyItems'
+        return 'bookImport.errors.tooManyItems';
       }
 
       if (codes.includes('UNSUPPORTED_VERSION')) {
-        return 'bookImport.errors.unsupportedVersion'
+        return 'bookImport.errors.unsupportedVersion';
       }
 
-      return 'bookImport.errors.invalidEnvelope'
+      return 'bookImport.errors.invalidEnvelope';
     }
 
     case 503:
-      return 'bookImport.errors.busy'
+      return 'bookImport.errors.busy';
     default:
-      return 'bookImport.errors.failed'
+      return 'bookImport.errors.failed';
   }
 }
 
 async function importAsync() {
   if (!file.value || importing.value) {
-    return
+    return;
   }
 
-  importing.value = true
-  failure.value = null
+  importing.value = true;
+  failure.value = null;
   try {
-    result.value = await booksStore.importBooksAsync(file.value)
+    result.value = await booksStore.importBooksAsync(file.value);
     if (result.value.importedItems > 0) {
-      emit('imported')
+      emit('imported');
     }
   } catch (error) {
-    failure.value = describeFailure(error)
+    failure.value = describeFailure(error);
   } finally {
-    importing.value = false
+    importing.value = false;
   }
 }
 
-const limits = computed(() => booksStore.capabilities?.import ?? null)
+const limits = computed(() => booksStore.capabilities?.import ?? null);
 
 watch(
   () => authStore.verifiedUser,
   (user) => {
     if (!user) {
-      visible.value = false
+      visible.value = false;
     }
   },
-)
+);
 </script>
 
 <template>

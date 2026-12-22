@@ -1,65 +1,65 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Dialog from 'primevue/dialog'
-import InputText from 'primevue/inputtext'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import Button from 'primevue/button';
+import Dialog from 'primevue/dialog';
+import InputText from 'primevue/inputtext';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
-import FormField from '@/components/FormField.vue'
-import { LoginLocalData } from '@/model/localData/login-form.data'
-import { useAuthStore } from '@/stores/auth.store'
+import FormField from '@/components/FormField.vue';
+import { LoginLocalData } from '@/model/localData/login-form.data';
+import { useAuthStore } from '@/stores/auth.store';
 
 const emit = defineEmits<{
   /** The leave animation finished, so the parent may unmount the dialog. */
-  closed: []
-}>()
+  closed: [];
+}>();
 
-const form = useTemplateRef('form')
-const visible = ref(true)
-const login = ref(new LoginLocalData())
-const submitted = ref(false)
-const submitting = ref(false)
-const failed = ref(false)
+const form = useTemplateRef('form');
+const visible = ref(true);
+const login = ref(new LoginLocalData());
+const submitted = ref(false);
+const submitting = ref(false);
+const failed = ref(false);
 
-const authStore = useAuthStore()
+const authStore = useAuthStore();
 
 async function submitAsync() {
   if (submitting.value) {
-    return
+    return;
   }
 
-  submitted.value = true
-  failed.value = false
-  const { credentials } = validation.value
+  submitted.value = true;
+  failed.value = false;
+  const { credentials } = validation.value;
   if (!credentials) {
-    await nextTick()
-    form.value?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+    await nextTick();
+    form.value?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
 
-    return
+    return;
   }
 
-  submitting.value = true
+  submitting.value = true;
   try {
     if (await authStore.loginAsync(() => credentials)) {
-      visible.value = false
+      visible.value = false;
     } else {
-      failed.value = true
+      failed.value = true;
     }
   } catch {
-    failed.value = true
+    failed.value = true;
   } finally {
-    submitting.value = false
+    submitting.value = false;
   }
 
   if (failed.value) {
-    submitted.value = false
-    login.value.values.password = ''
-    await nextTick()
-    form.value?.querySelector<HTMLInputElement>('input[type="password"]')?.focus()
+    submitted.value = false;
+    login.value.values.password = '';
+    await nextTick();
+    form.value?.querySelector<HTMLInputElement>('input[type="password"]')?.focus();
   }
 }
 
-const validation = computed(() => login.value.parse())
-const errors = computed(() => (submitted.value ? validation.value.errors : {}))
+const validation = computed(() => login.value.parse());
+const errors = computed(() => (submitted.value ? validation.value.errors : {}));
 </script>
 
 <template>

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId } from 'vue';
 
 interface Props {
-  label: string
-  error?: string
+  label: string;
+  error?: string;
 }
 
-defineProps<Props>()
+defineProps<Props>();
 
-const inputId = useId()
-const errorId = inputId + '-error'
+const inputId = useId();
+const errorId = inputId + '-error';
 </script>
 
 <template>

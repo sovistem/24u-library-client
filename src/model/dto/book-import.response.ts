@@ -1,6 +1,6 @@
-import * as v from 'valibot'
+import * as v from 'valibot';
 
-const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0))
+const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 
 /** Response of `POST /api/books/import`; the counts must add up to the total. */
 export const bookImportResultSchema = v.pipe(
@@ -21,7 +21,7 @@ export const bookImportResultSchema = v.pipe(
     (result) =>
       result.importedItems + result.duplicateItems + result.invalidItems === result.totalItems,
   ),
-)
+);
 
 /** Summary of an import, with per-item errors. */
-export type BookImportResult = v.InferOutput<typeof bookImportResultSchema>
+export type BookImportResult = v.InferOutput<typeof bookImportResultSchema>;

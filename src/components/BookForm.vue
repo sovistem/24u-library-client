@@ -1,140 +1,140 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import Textarea from 'primevue/textarea'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
+import Button from 'primevue/button';
+import InputNumber from 'primevue/inputnumber';
+import InputText from 'primevue/inputtext';
+import Textarea from 'primevue/textarea';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import { useI18n } from 'vue-i18n';
 
-import { ApiError } from '@/api/api-error.class'
-import FormField from '@/components/FormField.vue'
-import RatingInput from '@/components/RatingInput.vue'
-import type { BookDetail } from '@/model/dto/book-detail.response'
-import { currentUtcYear, type BookWriteRequest } from '@/model/dto/book-write.request'
+import { ApiError } from '@/api/api-error.class';
+import FormField from '@/components/FormField.vue';
+import RatingInput from '@/components/RatingInput.vue';
+import type { BookDetail } from '@/model/dto/book-detail.response';
+import { currentUtcYear, type BookWriteRequest } from '@/model/dto/book-write.request';
 import {
   BookFormLocalData,
   bookFormErrorKey,
   isBookFormField,
   type BookFormErrors,
-} from '@/model/localData/book-form.data'
+} from '@/model/localData/book-form.data';
 
 interface Props {
-  book?: BookDetail
-  submitLabel: string
-  save: (book: BookWriteRequest) => Promise<unknown>
+  book?: BookDetail;
+  submitLabel: string;
+  save: (book: BookWriteRequest) => Promise<unknown>;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
   /** The user abandoned the form. */
-  cancel: []
+  cancel: [];
   /** `save` resolved; the server accepted the book. */
-  saved: []
-}>()
+  saved: [];
+}>();
 
-const form = useTemplateRef('form')
-const data = ref(new BookFormLocalData(props.book))
-const submitted = ref(false)
-const submitting = ref(false)
-const serverErrors = ref<BookFormErrors>({})
-const formError = ref<string | null>(null)
-const maxYear = currentUtcYear()
+const form = useTemplateRef('form');
+const data = ref(new BookFormLocalData(props.book));
+const submitted = ref(false);
+const submitting = ref(false);
+const serverErrors = ref<BookFormErrors>({});
+const formError = ref<string | null>(null);
+const maxYear = currentUtcYear();
 
-const { t } = useI18n()
+const { t } = useI18n();
 
 function error(field: keyof BookFormErrors) {
-  const key = errors.value[field]
+  const key = errors.value[field];
 
-  return key ? t(key) : undefined
+  return key ? t(key) : undefined;
 }
 
 async function focusFirstErrorAsync() {
-  await nextTick()
-  form.value?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus()
+  await nextTick();
+  form.value?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
 }
 
 function applyServerError(failure: unknown) {
   if (!(failure instanceof ApiError)) {
-    formError.value = 'bookForm.saveFailed'
+    formError.value = 'bookForm.saveFailed';
 
-    return
+    return;
   }
 
   if (ApiError.isOutcomeUnknown(failure)) {
     // The write may have been committed; never repeat it automatically.
-    formError.value = 'bookForm.outcomeUnknown'
+    formError.value = 'bookForm.outcomeUnknown';
   } else if (ApiError.matches(failure, 409, 'DUPLICATE_BOOK')) {
-    serverErrors.value = { title: 'bookForm.errors.duplicate' }
-    formError.value = 'bookForm.duplicate'
+    serverErrors.value = { title: 'bookForm.errors.duplicate' };
+    formError.value = 'bookForm.duplicate';
   } else if (failure.status === 422 && failure.fieldErrors) {
-    const mapped: BookFormErrors = {}
+    const mapped: BookFormErrors = {};
     for (const path of Object.keys(failure.fieldErrors)) {
       if (isBookFormField(path)) {
-        mapped[path] = bookFormErrorKey(path)
+        mapped[path] = bookFormErrorKey(path);
       }
     }
 
-    serverErrors.value = mapped
-    formError.value = Object.keys(mapped).length ? null : 'bookForm.saveFailed'
+    serverErrors.value = mapped;
+    formError.value = Object.keys(mapped).length ? null : 'bookForm.saveFailed';
   } else if (failure.status === 404) {
-    formError.value = 'bookForm.notFound'
+    formError.value = 'bookForm.notFound';
   } else if (failure.status === 401) {
-    formError.value = 'bookForm.sessionExpired'
+    formError.value = 'bookForm.sessionExpired';
   } else {
-    formError.value = 'bookForm.saveFailed'
+    formError.value = 'bookForm.saveFailed';
   }
 }
 
 async function submitAsync() {
   if (submitting.value) {
-    return
+    return;
   }
 
-  submitted.value = true
-  serverErrors.value = {}
-  formError.value = null
-  const { book } = validation.value
+  submitted.value = true;
+  serverErrors.value = {};
+  formError.value = null;
+  const { book } = validation.value;
   if (!book) {
-    await focusFirstErrorAsync()
+    await focusFirstErrorAsync();
 
-    return
+    return;
   }
 
-  submitting.value = true
+  submitting.value = true;
   try {
-    await props.save(book)
-    emit('saved')
+    await props.save(book);
+    emit('saved');
   } catch (failure) {
-    applyServerError(failure)
-    await focusFirstErrorAsync()
+    applyServerError(failure);
+    await focusFirstErrorAsync();
   } finally {
-    submitting.value = false
+    submitting.value = false;
   }
 }
 
 function clearServerError(field: keyof BookFormErrors) {
   if (!serverErrors.value[field]) {
-    return
+    return;
   }
 
-  serverErrors.value = { ...serverErrors.value, [field]: undefined }
+  serverErrors.value = { ...serverErrors.value, [field]: undefined };
 }
 
-const validation = computed(() => data.value.parse())
+const validation = computed(() => data.value.parse());
 const errors = computed<BookFormErrors>(() => ({
   ...serverErrors.value,
   ...(submitted.value ? validation.value.errors : {}),
-}))
+}));
 
 defineExpose({
   get dirty() {
-    return data.value.dirty
+    return data.value.dirty;
   },
   get submitting() {
-    return submitting.value
+    return submitting.value;
   },
-})
+});
 </script>
 
 <template>

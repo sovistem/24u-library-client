@@ -8,7 +8,6 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import { AnonymousApi, anonymousApiKey } from '@/api/api'
 import { externalConfigKey, readExternalConfig } from './externalconfig'
-import { breakpointDirective } from '@/directives/breakpoint.directive'
 import { i18n, primeVueLocale } from '@/i18n/app.i18n'
 import { useAuthStore } from '@/stores/auth.store'
 import router from '@/router'
@@ -30,7 +29,6 @@ if (config.valid) {
   const pinia = createPinia()
   app.use(pinia)
   void useAuthStore(pinia).initializeAsync()
-  app.directive('breakpoint', breakpointDirective)
   app.directive('tooltip', Tooltip)
   app.use(i18n)
   app.use(router)

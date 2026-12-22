@@ -18,7 +18,7 @@ import { useDiscardConfirmation } from '@/composables/confirmation.composable'
 import { useNotification } from '@/composables/notification.composable'
 import { hasUnsavedChanges } from '@/composables/unsaved-changes.composable'
 import { routeTo } from '@/helpers/route-target.helper'
-import { Route } from '@/router/route.enum'
+import { Route } from '@/enums/route.enum'
 import { useAuthStore } from '@/stores/auth.store'
 import { useLayoutStore } from '@/stores/layout.store'
 
@@ -38,12 +38,18 @@ const notification = useNotification()
 const confirmDiscard = useDiscardConfirmation()
 
 const removeGuard = router.beforeEach(() => {
-  if (!guarded()) return true
+  if (!guarded()) {
+    return true
+  }
+
   return confirmDiscard()
 })
 
 onMounted(() => {
-  if (root.value) layoutStore.observe(root.value)
+  if (root.value) {
+    layoutStore.observe(root.value)
+  }
+
   window.addEventListener('beforeunload', warnBeforeUnload)
 })
 
@@ -59,7 +65,9 @@ function guarded() {
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (guarded()) event.preventDefault()
+  if (guarded()) {
+    event.preventDefault()
+  }
 }
 
 async function logoutAsync() {
@@ -67,13 +75,18 @@ async function logoutAsync() {
   if (result === 'conflict') {
     // The server kept the session, so the avatar stays and the user is told why.
     notification.showWarning(t('auth.logoutConflict'))
+
     return
   }
+
   // The login button replaces the avatar; keep keyboard focus in the header.
   await nextTick()
   account.value?.focus()
-  if (result === 'signedOut') notification.showSuccess(t('auth.loggedOut'))
-  else notification.showWarning(t('auth.logoutUnconfirmed'))
+  if (result === 'signedOut') {
+    notification.showSuccess(t('auth.loggedOut'))
+  } else {
+    notification.showWarning(t('auth.logoutUnconfirmed'))
+  }
 }
 
 function closeLogin() {
@@ -84,7 +97,10 @@ function closeLogin() {
 const isBooksSection = computed(() => route.name === Route.Books || route.name === Route.BookDetail)
 const displayName = computed(() => {
   const user = authStore.verifiedUser
-  if (!user) return ''
+  if (!user) {
+    return ''
+  }
+
   return `${user.givenNames} ${user.familyName}`.trim() || user.username
 })
 const initials = computed(() =>
@@ -104,11 +120,11 @@ const accountItems = computed<MenuItem[]>(() => [
 <template>
   <div
     ref="root"
-    v-breakpoint
     class="app-layout"
+    :class="`bp-${layoutStore.breakpoint}`"
   >
     <header class="app-header">
-      <RouterLink
+      <router-link
         class="logo-route"
         :to="routeTo.dashboard()"
       >
@@ -118,24 +134,24 @@ const accountItems = computed<MenuItem[]>(() => [
           alt=""
         />
         {{ $t('app.title') }}
-      </RouterLink>
+      </router-link>
       <nav
         class="app-nav"
         :aria-label="$t('navigation.main')"
       >
-        <RouterLink
+        <router-link
           class="app-nav-button"
           :to="routeTo.dashboard()"
         >
           {{ $t('navigation.home') }}
-        </RouterLink>
-        <RouterLink
+        </router-link>
+        <router-link
           class="app-nav-button"
           :to="routeTo.books()"
           :aria-current="isBooksSection ? 'true' : undefined"
         >
           {{ $t('navigation.books') }}
-        </RouterLink>
+        </router-link>
       </nav>
       <template v-if="authStore.verifiedUser">
         <button
@@ -173,12 +189,12 @@ const accountItems = computed<MenuItem[]>(() => [
         {{ $t('auth.login') }}
       </button>
     </header>
-    <LoginDialog
+    <login-dialog
       v-if="loginVisible"
       @closed="closeLogin"
     />
     <main>
-      <RouterView />
+      <router-view />
     </main>
   </div>
 </template>

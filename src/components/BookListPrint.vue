@@ -35,7 +35,9 @@ function resetPrint() {
 }
 
 async function printAsync() {
-  if (loading.value || props.disabled) return
+  if (loading.value || props.disabled) {
+    return
+  }
 
   requestAbortController = new AbortController()
   const { signal } = requestAbortController
@@ -45,17 +47,22 @@ async function printAsync() {
 
   try {
     const result = await booksStore.loadPrintBooksAsync(props.query, signal)
-    if (signal.aborted) return
+    if (signal.aborted) {
+      return
+    }
 
     if (!result.length) {
       resetPrint()
       message.value = t('books.printEmpty')
+
       return
     }
 
     items.value = result
     await nextTick()
-    if (signal.aborted) return
+    if (signal.aborted) {
+      return
+    }
 
     window.addEventListener('afterprint', resetPrint, { once: true })
     window.print()
@@ -168,9 +175,5 @@ watch(() => [props.query, props.disabled], resetPrint)
       }
     }
   }
-}
-
-:deep() {
-  width: 16px;
 }
 </style>

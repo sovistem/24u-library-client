@@ -3,38 +3,37 @@ import { inject, ref } from 'vue'
 
 import { anonymousApiKey } from '@/api/api'
 import { createStatisticsService } from '@/api/services/statistics.service'
+import { createLatestRequest } from '@/helpers/latest-request.helper'
 
+/** Dashboard statistics. */
 export const useDashboardStore = defineStore('dashboard', () => {
   const api = inject(anonymousApiKey)
-  if (!api) throw new Error('Missing anonymous API')
+  if (!api) {
+    throw new Error('Missing anonymous API')
+  }
+
   const statisticsService = createStatisticsService(api)
 
   const totalBooks = ref<number | null>(null)
   const isLoading = ref(false)
-  let request: AbortController | undefined
+  const request = createLatestRequest()
 
   function cancelLoading() {
-    request?.abort()
-    request = undefined
+    request.cancel()
     isLoading.value = false
   }
 
   const loadStatisticsAsync = async () => {
-    cancelLoading()
-    request = new AbortController()
-    const { signal } = request
     isLoading.value = true
-    try {
-      const statistics = await statisticsService.getStatisticsAsync({ signal })
-      if (!signal.aborted) totalBooks.value = statistics.totalBooks
-    } catch {
-      if (!signal.aborted) totalBooks.value = null
-    } finally {
-      if (!signal.aborted) {
-        request = undefined
-        isLoading.value = false
-      }
+    const outcome = await request.runAsync((signal) =>
+      statisticsService.getStatisticsAsync({ signal }),
+    )
+    if (outcome.status === 'superseded') {
+      return
     }
+
+    isLoading.value = false
+    totalBooks.value = outcome.status === 'done' ? outcome.value.totalBooks : null
   }
 
   return { totalBooks, isLoading, loadStatisticsAsync, cancelLoading }

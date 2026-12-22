@@ -8,12 +8,12 @@ import Tooltip from 'primevue/tooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { nextTick } from 'vue'
 import App from '@/App.vue'
-import { breakpointDirective } from '@/directives/breakpoint.directive'
 import { AnonymousApi, anonymousApiKey } from '@/api/api'
 import { i18n, primeVueLocale } from '@/i18n/app.i18n'
 import { routeTo } from '@/helpers/route-target.helper.ts'
-import { Breakpoint } from '@/model/breakpoint.enum'
+import { Breakpoint } from '@/enums/breakpoint.enum'
 import { routes } from '@/router/route.registry'
 import { scrollBehavior } from '@/helpers/scroll-behavior.helper.ts'
 import { clearAccessToken, saveAccessToken } from '@/helpers/access-token.helper'
@@ -38,7 +38,7 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
     attachTo: document.body,
     global: {
       stubs: { transition: false },
-      directives: { breakpoint: breakpointDirective, tooltip: Tooltip },
+      directives: { tooltip: Tooltip },
       plugins: [
         pinia,
         i18n,
@@ -54,8 +54,14 @@ function mountApp(router: ReturnType<typeof createRouter>, pinia = createPinia()
 
 beforeEach(() => {
   request.mockImplementation(async ({ url }) => {
-    if (url === '/api/capabilities') return { status: 200, data: capabilities }
-    if (url === '/api/books') return { status: 200, data: catalog }
+    if (url === '/api/capabilities') {
+      return { status: 200, data: capabilities }
+    }
+
+    if (url === '/api/books') {
+      return { status: 200, data: catalog }
+    }
+
     return { status: 200, data: { totalBooks: 12 } }
   })
   vi.stubGlobal(
@@ -105,6 +111,7 @@ describe('App', () => {
           expect(auth.verifiedUser).toBeNull()
           expect(wrapper.find('.account-avatar').exists()).toBe(false)
           expect(wrapper.get('.account-button').attributes('disabled')).toBeDefined()
+
           return {
             status: 200,
             data: {
@@ -183,13 +190,17 @@ describe('App', () => {
       rating: null,
     }
     request.mockImplementation(async ({ url }) => {
-      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === '/api/capabilities') {
+        return { status: 200, data: capabilities }
+      }
+
       if (url === '/api/books') {
         return {
           status: 200,
           data: { ...catalog, items: [book], pagination: { ...catalog.pagination, totalItems: 1 } },
         }
       }
+
       if (url === `/api/books/${book.id}`) {
         return {
           status: 200,
@@ -201,6 +212,7 @@ describe('App', () => {
           },
         }
       }
+
       return { status: 200, data: { totalBooks: 1 } }
     })
     const router = createRouter({ history: createMemoryHistory(), routes })
@@ -208,7 +220,7 @@ describe('App', () => {
     const wrapper = mountApp(router)
     try {
       await vi.waitFor(() => expect(document.querySelector('.annotation')).not.toBeNull())
-      expect(document.querySelector('main tbody a')?.textContent?.trim()).toBe(payload)
+      expect(document.querySelector('main tbody td:first-child')?.textContent?.trim()).toBe(payload)
       expect(document.querySelector('.book-detail h2')?.textContent).toBe(payload)
       expect(document.querySelector('.annotation')?.textContent).toContain('javascript:alert(1)')
       expect(
@@ -223,8 +235,14 @@ describe('App', () => {
   it('shows skeleton rows with an announced status while the catalog loads', async () => {
     let finish: (value: { status: number; data: unknown }) => void = () => undefined
     request.mockImplementation(async ({ url }) => {
-      if (url === '/api/books') return new Promise((resolve) => (finish = resolve))
-      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === '/api/books') {
+        return new Promise((resolve) => (finish = resolve))
+      }
+
+      if (url === '/api/capabilities') {
+        return { status: 200, data: capabilities }
+      }
+
       return { status: 200, data: { totalBooks: 1 } }
     })
     const router = createRouter({ history: createMemoryHistory(), routes })
@@ -252,7 +270,7 @@ describe('App', () => {
       })
       await flushPromises()
       expect(wrapper.find('main tbody .p-skeleton').exists()).toBe(false)
-      expect(wrapper.get('main tbody a').text()).toBe('Duna')
+      expect(wrapper.get('main tbody td:first-child').text()).toBe('Duna')
       expect(wrapper.find('main .visually-hidden[role="status"]').exists()).toBe(false)
     } finally {
       wrapper.unmount()
@@ -282,11 +300,17 @@ describe('App', () => {
           },
         }
       }
-      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+
+      if (url === '/api/capabilities') {
+        return { status: 200, data: capabilities }
+      }
+
       if (url === `/api/books/${id}` && method === 'delete') {
         deleted = true
+
         return { status: 204, data: '' }
       }
+
       if (url === `/api/books/${id}`) {
         return {
           status: 200,
@@ -298,9 +322,11 @@ describe('App', () => {
           },
         }
       }
+
       if (url === '/api/books') {
         const total = deleted ? 1 : 2
         const items = params.page === 1 ? [other] : deleted ? [] : [book]
+
         return {
           status: 200,
           data: {
@@ -309,6 +335,7 @@ describe('App', () => {
           },
         }
       }
+
       return { status: 200, data: { totalBooks: 2 } }
     })
     saveAccessToken('a'.repeat(64), 900)
@@ -328,7 +355,7 @@ describe('App', () => {
       document.querySelector<HTMLButtonElement>('.p-confirmdialog-accept-button')!.click()
 
       // Page 1 is the default, so it disappears from the URL while pageSize stays.
-      await vi.waitFor(() => expect(wrapper.find('main tbody a').text()).toBe('Hobit'))
+      await vi.waitFor(() => expect(wrapper.find('main tbody td:first-child').text()).toBe('Hobit'))
       expect(deleted).toBe(true)
       expect(router.currentRoute.value.path).toBe('/books')
       expect(router.currentRoute.value.query).toEqual({ pageSize: '1' })
@@ -362,21 +389,18 @@ describe('App', () => {
     const wrapper = mountApp(router, pinia)
     const layout = useLayoutStore(pinia)
     const root = wrapper.get('.app-layout')
+    await nextTick()
     expect(root.classes()).toContain('bp-sm')
     expect(layout.width).toBe(779)
-    expect(layout.height).toBe(640)
-    expect(layout.isMobile).toBe(true)
     expect(layout.breakpoint).toBe(Breakpoint.Small)
     width = 780
     resize!()
+    await nextTick()
     expect(root.classes()).toContain('bp-md')
-    expect(layout.isTablet).toBe(true)
-    expect(layout.isBelow(Breakpoint.Large)).toBe(true)
     expect(layout.breakpoint).toBe(Breakpoint.Medium)
     width = 992
     resize!()
-    expect(layout.isDesktop).toBe(true)
-    expect(layout.isAtLeast(Breakpoint.Large)).toBe(true)
+    expect(layout.breakpoint).toBe(Breakpoint.Large)
     expect(observe).toHaveBeenCalledTimes(1)
     wrapper.unmount()
     expect(disconnect).toHaveBeenCalledTimes(1)
@@ -415,8 +439,12 @@ describe('App', () => {
       rating: null,
     }
     request.mockImplementation(async ({ url, params }) => {
-      if (url === '/api/capabilities') return { status: 200, data: capabilities }
+      if (url === '/api/capabilities') {
+        return { status: 200, data: capabilities }
+      }
+
       const { page, pageSize } = params
+
       return {
         status: 200,
         data: {
@@ -546,6 +574,7 @@ describe('App', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     request.mockImplementationOnce(async ({ signal }) => {
       await new Promise<void>((resolve) => signal?.addEventListener?.('abort', () => resolve()))
+
       return { status: 200, data: { items: [] } }
     })
     await button.trigger('click')
@@ -726,6 +755,7 @@ describe('App', () => {
       expect(store.catalog).toBe(initialCatalog)
       expect(wrapper.text()).toContain('Počet výsledků: 3')
     }
+
     wrapper.unmount()
   })
 
@@ -763,9 +793,12 @@ describe('App', () => {
   it.each(['invalid count', 'network failure'])(
     'keeps the catalog accessible after %s and retries on demand',
     async (failure) => {
-      if (failure === 'network failure')
+      if (failure === 'network failure') {
         request.mockRejectedValueOnce(new AxiosError('Offline', 'ERR_NETWORK'))
-      else request.mockResolvedValueOnce({ status: 200, data: { totalBooks: -1 } })
+      } else {
+        request.mockResolvedValueOnce({ status: 200, data: { totalBooks: -1 } })
+      }
+
       const router = createRouter({ history: createMemoryHistory(), routes })
       await router.push(routeTo.dashboard())
       const wrapper = mountApp(router)
@@ -905,14 +938,22 @@ describe('missing pages and books', () => {
     const nextId = '01936abc-7def-7000-8000-123456789abd'
     let finishFirstRequest: () => void
     request.mockImplementation(async ({ url }) => {
-      if (url === '/api/capabilities') return { status: 200, data: capabilities }
-      if (url === '/api/books') return { status: 200, data: catalog }
+      if (url === '/api/capabilities') {
+        return { status: 200, data: capabilities }
+      }
+
+      if (url === '/api/books') {
+        return { status: 200, data: catalog }
+      }
+
       if (url === '/api/books/' + id) {
         await new Promise<void>((resolve) => {
           finishFirstRequest = resolve
         })
+
         return { status: 200, data: detail }
       }
+
       return { status: 200, data: { ...detail, id: nextId, title: 'Hobit' } }
     })
     const router = createRouter({ history: createMemoryHistory(), routes })
@@ -932,9 +973,16 @@ describe('missing pages and books', () => {
 
   it('cancels loading on Escape before the closing animation finishes', async () => {
     request.mockImplementation(async ({ url, signal }) => {
-      if (url === '/api/capabilities') return { status: 200, data: capabilities }
-      if (url === '/api/books') return { status: 200, data: catalog }
+      if (url === '/api/capabilities') {
+        return { status: 200, data: capabilities }
+      }
+
+      if (url === '/api/books') {
+        return { status: 200, data: catalog }
+      }
+
       await new Promise<void>((resolve) => signal?.addEventListener?.('abort', () => resolve()))
+
       return { status: 200, data: detail }
     })
     const router = createRouter({ history: createMemoryHistory(), routes })

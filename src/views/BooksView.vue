@@ -19,7 +19,7 @@ import { normalizeBooksQuery } from '@/helpers/books-query.helper'
 import { routeTo } from '@/helpers/route-target.helper'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import { bookListQuerySchema } from '@/model/dto/book-list.request'
-import { Route } from '@/router/route.enum'
+import { Route } from '@/enums/route.enum'
 import { useAuthStore } from '@/stores/auth.store'
 import { useBooksStore } from '@/stores/books.store'
 
@@ -34,7 +34,6 @@ const importOpen = ref(false)
 const searchText = ref('')
 let searchTimer: number | undefined
 let detailTrigger: HTMLElement | null = null
-const capabilitiesRequest = new AbortController()
 
 const { t } = useI18n()
 const route = useRoute()
@@ -43,10 +42,10 @@ const authStore = useAuthStore()
 const booksStore = useBooksStore()
 const notification = useNotification()
 
-void booksStore.loadCapabilitiesAsync(capabilitiesRequest.signal)
+void booksStore.loadCapabilitiesAsync()
 
 onUnmounted(() => {
-  capabilitiesRequest.abort()
+  booksStore.cancelCapabilitiesRequest()
   window.clearTimeout(searchTimer)
   booksStore.cancelCatalogRequest()
   booksStore.clearDetail()
@@ -90,7 +89,9 @@ function scheduleSearch(value = '') {
   searchText.value = value
   window.clearTimeout(searchTimer)
   const search = value.trim() || undefined
-  if (search === catalogQuery.value.search) return
+  if (search === catalogQuery.value.search) {
+    return
+  }
 
   searchTimer = window.setTimeout(() => {
     const { pageSize, sortBy, sortDirection } = catalogQuery.value
@@ -105,20 +106,29 @@ function changePage(event: DataTablePageEvent) {
 
 function changeSort(event: DataTableSortEvent) {
   const sortBy = event.sortField
-  if (!v.is(bookListQuerySchema.entries.sortBy, sortBy)) return
+  if (!v.is(bookListQuerySchema.entries.sortBy, sortBy)) {
+    return
+  }
+
   const sortDirection = event.sortOrder === -1 ? 'desc' : 'asc'
   void router.push(routeTo.books({ ...catalogQuery.value, page: 1, sortBy, sortDirection }))
 }
 
 function finishClosingDetail() {
-  if (bookId.value) return
+  if (bookId.value) {
+    return
+  }
+
   booksStore.clearDetail()
   const target = detailTrigger?.isConnected ? detailTrigger : catalogHeading.value
   target?.focus({ preventScroll: true })
 }
 
 function closeDetail() {
-  if (!bookId.value) return
+  if (!bookId.value) {
+    return
+  }
+
   const catalog = routeTo.books(catalogQuery.value)
   if (router.options.history.state.back === router.resolve(catalog).fullPath) {
     router.back()
@@ -132,7 +142,10 @@ const parameters = computed(() => v.parse(bookListQuerySchema, catalogQuery.valu
 const bookId = computed(() => (route.name === Route.BookDetail ? route.params.id : undefined))
 const pageSizes = computed(() => {
   const sizes = [10, 20, 50, 100]
-  if (!sizes.includes(parameters.value.pageSize)) sizes.push(parameters.value.pageSize)
+  if (!sizes.includes(parameters.value.pageSize)) {
+    sizes.push(parameters.value.pageSize)
+  }
+
   return sizes.sort((a, b) => a - b)
 })
 
@@ -187,7 +200,7 @@ watch(
     ref="toolbar"
     class="catalog-toolbar"
   >
-    <InputText
+    <input-text
       id="catalog-search"
       type="search"
       :model-value="searchText"
@@ -200,7 +213,7 @@ watch(
       aria-hidden="true"
     />
     <div class="toolbar-actions">
-      <BookListPrint
+      <book-list-print
         :query="catalogQuery"
         :disabled="listActionsDisabled"
       />
@@ -214,10 +227,10 @@ watch(
           @click="importOpen = true"
         >
           <template #icon>
-            <ImportIcon />
+            <import-icon />
           </template>
         </Button>
-        <BookListExport
+        <book-list-export
           v-if="booksStore.capabilities?.export.enabled"
           :query="catalogQuery"
           :total-items="booksStore.catalog?.pagination.totalItems ?? 0"
@@ -233,7 +246,7 @@ watch(
       @click="createOpen = true"
     >
       <template #icon>
-        <PlusIcon />
+        <plus-icon />
       </template>
     </Button>
   </div>
@@ -250,7 +263,7 @@ watch(
   >
     {{ t('common.loading') }}
   </span>
-  <DataTable
+  <data-table
     lazy
     :paginator="Boolean(booksStore.catalog?.items.length)"
     data-key="id"
@@ -278,12 +291,12 @@ watch(
         />
       </div>
       <template v-else-if="booksStore.catalog">
-        <RouterLink
+        <router-link
           v-if="booksStore.catalog.pagination.totalItems > 0"
           :to="routeTo.books({ ...catalogQuery, page: undefined })"
         >
           {{ t('books.firstPage') }}
-        </RouterLink>
+        </router-link>
         <span v-else>{{ t(catalogQuery.search ? 'books.noMatches' : 'books.empty') }}</span>
       </template>
     </template>
@@ -345,7 +358,7 @@ watch(
           variant="text"
           v-slot="{ class: buttonClass }"
         >
-          <RouterLink
+          <router-link
             :class="buttonClass"
             class="detail-button"
             :to="routeTo.bookDetail(data.id, catalogQuery)"
@@ -353,23 +366,23 @@ watch(
             @click="detailTrigger = $event.currentTarget"
           >
             {{ t('books.detailButton') }}
-            <ChevronRightIcon />
-          </RouterLink>
+            <chevron-right-icon />
+          </router-link>
         </Button>
       </template>
     </Column>
-  </DataTable>
-  <BookCreateDrawer
+  </data-table>
+  <book-create-drawer
     v-if="createOpen"
     @created="bookCreated"
     @closed="closeCreate"
   />
-  <BookImportDialog
+  <book-import-dialog
     v-if="importOpen"
     @imported="reloadCatalog"
     @closed="closeImport"
   />
-  <BookDetailDrawer
+  <book-detail-drawer
     v-if="bookId || booksStore.detail"
     :id="bookId"
     @close="closeDetail"

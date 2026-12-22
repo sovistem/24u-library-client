@@ -4,6 +4,7 @@ import { inject, ref } from 'vue'
 import { anonymousApiKey } from '@/api/api'
 import { createBooksAdminService, createBooksService } from '@/api/services/books.service'
 import { createCapabilitiesService } from '@/api/services/capabilities.service'
+import { createLatestRequest } from '@/helpers/latest-request.helper'
 import type { BookDetail } from '@/model/dto/book-detail.response'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { BookList } from '@/model/dto/book-list.response'
@@ -14,9 +15,13 @@ import { useAuthStore } from '@/stores/auth.store'
 type BookDetailState =
   { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; book: BookDetail }
 
+/** Book catalogue state: list, detail, capabilities and the admin write actions. */
 export const useBooksStore = defineStore('books', () => {
   const api = inject(anonymousApiKey)
-  if (!api) throw new Error('Missing anonymous API')
+  if (!api) {
+    throw new Error('Missing anonymous API')
+  }
+
   const booksService = createBooksService(api)
   const capabilitiesService = createCapabilitiesService(api)
 
@@ -27,72 +32,76 @@ export const useBooksStore = defineStore('books', () => {
   const catalogLoading = ref(false)
   const catalogFailed = ref(false)
   const detail = ref<BookDetailState | null>(null)
-  let catalogRequest: AbortController | undefined
-  let detailRequest: AbortController | undefined
+  const capabilitiesRequest = createLatestRequest()
+  const catalogRequest = createLatestRequest()
+  const detailRequest = createLatestRequest()
 
-  const loadCapabilitiesAsync = async (signal: AbortSignal) => {
+  const loadCapabilitiesAsync = async () => {
     capabilities.value = null
     capabilitiesFailed.value = false
-    try {
-      const result = await capabilitiesService.getCapabilitiesAsync({ signal })
-      if (!signal.aborted) capabilities.value = result
-    } catch {
-      if (!signal.aborted) capabilitiesFailed.value = true
+    const outcome = await capabilitiesRequest.runAsync((signal) =>
+      capabilitiesService.getCapabilitiesAsync({ signal }),
+    )
+    if (outcome.status === 'done') {
+      capabilities.value = outcome.value
+    }
+
+    if (outcome.status === 'failed') {
+      capabilitiesFailed.value = true
     }
   }
 
+  const cancelCapabilitiesRequest = capabilitiesRequest.cancel
+
   function cancelCatalogRequest() {
-    catalogRequest?.abort()
-    catalogRequest = undefined
+    catalogRequest.cancel()
     catalogLoading.value = false
   }
 
   const loadCatalogAsync = async (query: BooksQuery) => {
-    cancelCatalogRequest()
-    catalogRequest = new AbortController()
-    const { signal } = catalogRequest
     catalog.value = null
     catalogLoading.value = true
     catalogFailed.value = false
-    try {
-      const result = await booksService.getBooksAsync(query, { signal })
-      if (!signal.aborted) catalog.value = result
-    } catch {
-      if (!signal.aborted) catalogFailed.value = true
-    } finally {
-      if (!signal.aborted) {
-        catalogRequest = undefined
-        catalogLoading.value = false
-      }
+    const outcome = await catalogRequest.runAsync((signal) =>
+      booksService.getBooksAsync(query, { signal }),
+    )
+    if (outcome.status === 'superseded') {
+      return
+    }
+
+    catalogLoading.value = false
+    if (outcome.status === 'done') {
+      catalog.value = outcome.value
+    } else {
+      catalogFailed.value = true
     }
   }
 
   const loadPrintBooksAsync = (query: BooksQuery, signal: AbortSignal) =>
     booksService.getBooksForPrintAsync(query, { signal })
 
-  function cancelDetailRequest() {
-    detailRequest?.abort()
-    detailRequest = undefined
-  }
+  const cancelDetailRequest = detailRequest.cancel
 
   function clearDetail() {
-    cancelDetailRequest()
+    detailRequest.cancel()
     detail.value = null
   }
 
   const loadDetailAsync = async (id: string) => {
-    cancelDetailRequest()
-    detailRequest = new AbortController()
-    const { signal } = detailRequest
     detail.value = { status: 'loading' }
-    try {
-      const book = await booksService.getBookAsync(id, { signal })
-      if (signal.aborted) return
-      detail.value = book ? { status: 'ready', book } : { status: 'missing' }
-    } catch {
-      if (!signal.aborted) detail.value = { status: 'error' }
-    } finally {
-      if (!signal.aborted) detailRequest = undefined
+    const outcome = await detailRequest.runAsync((signal) =>
+      booksService.getBookAsync(id, { signal }),
+    )
+    if (outcome.status === 'superseded') {
+      return
+    }
+
+    if (outcome.status === 'failed') {
+      detail.value = { status: 'error' }
+    } else if (outcome.value) {
+      detail.value = { status: 'ready', book: outcome.value }
+    } else {
+      detail.value = { status: 'missing' }
     }
   }
 
@@ -112,6 +121,7 @@ export const useBooksStore = defineStore('books', () => {
     if (detail.value?.status === 'ready' && detail.value.book.id === id) {
       detail.value = { status: 'ready', book: updated }
     }
+
     return updated
   }
 
@@ -133,6 +143,7 @@ export const useBooksStore = defineStore('books', () => {
     capabilities,
     capabilitiesFailed,
     loadCapabilitiesAsync,
+    cancelCapabilitiesRequest,
     catalog,
     catalogLoading,
     catalogFailed,

@@ -164,7 +164,8 @@ The file is a public script: never put secrets in it and keep it writable only b
 | `src/api/services/` | One function per endpoint | `books.service.ts` |
 | `src/model/dto/` | Valibot schemas and inferred API types | `book-write.request.ts` |
 | `src/model/localData/` | Editable form state and validation | `book-form.data.ts` |
-| `src/model/` | Shared types such as `ParseResult` and `ApiResult` | `result.type.ts` |
+| `src/model/` | Shared named types with their factories | `result.type.ts`, `request-outcome.type.ts` |
+| `src/model/state/` | Store state unions with their factories | `auth-state.type.ts` |
 | `src/helpers/` | Shared utilities | `access-token.helper.ts`, `result.helper.ts` |
 | `src/i18n/` | Czech UI messages | `cs.json` |
 | `src/assets/styles/` | SCSS variables, mixins and the PrimeVue preset | `_colors.scss` |
@@ -174,6 +175,7 @@ The file is a public script: never put secrets in it and keep it writable only b
 - **Templates:** components are written in kebab-case (`<book-create-drawer>`); single-word names such as `Button` or `Dialog` stay PascalCase so they never collide with native elements. ESLint enforces this.
 - **Code style:** Prettier with semicolons; ESLint requires braces on every `if`, a blank line before `return` and after blocks, and forbids `console`. Every export carries a short JSDoc comment; emits are declared one per line with a comment.
 - **Data flow:** a view calls its Pinia store, the store calls a service, the service calls `api.ts` (roughly controller → application service → typed `HttpClient` in .NET). Valibot schemas play the role of DTOs with validation attributes: API responses are parsed, form data is validated in LocalData before anything is sent. Validation goes through `parseDto`, which returns a `ParseResult` (`{ success: true, data }` or `{ success: false, errors, issues }`). Form field lists and error keys are derived from the schema (`schemaLeafPaths`), so renaming a schema field cannot leave the form behind. Components may wrap a store call in `toApiResultAsync` to branch on an `ApiResult` instead of using try/catch; non-API errors still throw.
+- **Named types and factories:** object shapes the app builds itself (results, outcomes, store states, form validations) get a named type instead of an anonymous `{ … }` return type, and are created only through a factory exported from the same file: `createX(props)` with one object parameter and an explicit return type, e.g. `createAuthenticatedState({ user, access })`. A variant whose only field is the discriminant may take it directly (`createPendingAuthState('anonymous')`) or nothing (`createRequestFailed()`). Shared types live in `src/model/` (store states in `src/model/state/`); a type used by one module only may stay in that module's file (as in `src/model/localData/`). Exceptions: valibot DTOs (`v.InferOutput`), framework shapes (`defineEmits`, router, PrimeVue options), service and store objects, and test fixtures.
 - **Stores:** Dashboard and Books each have one setup store; the detail drawer shares the Books store. The auth and layout stores are shared by the whole app.
 
 ## Styles

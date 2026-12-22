@@ -5,15 +5,16 @@ import { anonymousApiKey } from '@/api/api';
 import { createBooksAdminService, createBooksService } from '@/api/services/books.service';
 import { createCapabilitiesService } from '@/api/services/capabilities.service';
 import { createLatestRequest } from '@/helpers/latest-request.helper';
-import type { BookDetail } from '@/model/dto/book-detail.response';
 import type { BooksQuery } from '@/model/dto/book-list.request';
 import type { BookList } from '@/model/dto/book-list.response';
 import type { Capabilities } from '@/model/dto/capabilities.response';
 import type { BookWriteRequest } from '@/model/dto/book-write.request';
+import {
+  createPendingBookDetailState,
+  createReadyBookDetailState,
+  type BookDetailState,
+} from '@/model/state/book-detail-state.type';
 import { useAuthStore } from '@/stores/auth.store';
-
-type BookDetailState =
-  { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; book: BookDetail };
 
 /** Book catalogue state: list, detail, capabilities and the admin write actions. */
 export const useBooksStore = defineStore('books', () => {
@@ -88,7 +89,7 @@ export const useBooksStore = defineStore('books', () => {
   }
 
   const loadDetailAsync = async (id: string) => {
-    detail.value = { status: 'loading' };
+    detail.value = createPendingBookDetailState('loading');
     const outcome = await detailRequest.runAsync((signal) =>
       booksService.getBookAsync(id, { signal }),
     );
@@ -97,11 +98,11 @@ export const useBooksStore = defineStore('books', () => {
     }
 
     if (outcome.status === 'failed') {
-      detail.value = { status: 'error' };
+      detail.value = createPendingBookDetailState('error');
     } else if (outcome.value) {
-      detail.value = { status: 'ready', book: outcome.value };
+      detail.value = createReadyBookDetailState({ book: outcome.value });
     } else {
-      detail.value = { status: 'missing' };
+      detail.value = createPendingBookDetailState('missing');
     }
   };
 
@@ -119,7 +120,7 @@ export const useBooksStore = defineStore('books', () => {
   const updateBookAsync = async (id: string, book: BookWriteRequest) => {
     const updated = await runAdminAsync((adminService) => adminService.updateBookAsync(id, book));
     if (detail.value?.status === 'ready' && detail.value.book.id === id) {
-      detail.value = { status: 'ready', book: updated };
+      detail.value = createReadyBookDetailState({ book: updated });
     }
 
     return updated;

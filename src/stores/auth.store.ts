@@ -12,11 +12,11 @@ import {
   saveAccessToken,
 } from '@/helpers/access-token.helper';
 import type { LoginRequest } from '@/model/dto/login.request';
-import type { CurrentUser } from '@/model/dto/current-user.response';
-
-type AuthState =
-  | { status: 'initializing' | 'anonymous' | 'unavailable' }
-  | { status: 'authenticated'; user: CurrentUser; access: AccessTokenRecord };
+import {
+  createAuthenticatedState,
+  createPendingAuthState,
+  type AuthState,
+} from '@/model/state/auth-state.type';
 
 const isUnauthorized = (error: unknown) => ApiError.matches(error, 401, 'UNAUTHORIZED');
 
@@ -36,7 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Every change replaces the whole state object, so `state.value === snapshot` after an await
   // means nothing (login, refresh, logout or another tab) changed the session meanwhile.
-  const state = ref<AuthState>({ status: 'initializing' });
+  const state = ref<AuthState>(createPendingAuthState('initializing'));
   const verifiedUser = computed(() =>
     state.value.status === 'authenticated' ? state.value.user : null,
   );
@@ -55,7 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
   // Drops the token and identity in this tab; the catalog lives in other stores and stays.
   const signOutLocally = () => {
     clearAccessToken();
-    state.value = { status: 'anonymous' };
+    state.value = createPendingAuthState('anonymous');
   };
 
   const verifyAsync = async (access: AccessTokenRecord) => {
@@ -65,7 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
         return false;
       }
 
-      state.value = { status: 'authenticated', user, access };
+      state.value = createAuthenticatedState({ user, access });
 
       return true;
     } catch (error) {
@@ -98,13 +98,13 @@ export const useAuthStore = defineStore('auth', () => {
       }
     }
 
-    state.value = { status: 'anonymous' };
+    state.value = createPendingAuthState('anonymous');
   };
 
   function initializeAsync() {
     // Read storage inside the lock so another tab can publish its rotated token first.
     initialization ??= withAuthLock(restoreAsync).catch(() => {
-      state.value = { status: 'unavailable' };
+      state.value = createPendingAuthState('unavailable');
     });
 
     return initialization;
@@ -114,15 +114,15 @@ export const useAuthStore = defineStore('auth', () => {
     const issuedAt = Date.now();
     const token = await sessionService.loginAsync(getCredentials());
     const access = saveAccessToken(token.accessToken, token.expiresIn, issuedAt);
-    state.value = { status: 'initializing' };
+    state.value = createPendingAuthState('initializing');
     try {
       if (access && (await verifyAsync(access))) {
         return true;
       }
 
-      state.value = { status: 'anonymous' };
+      state.value = createPendingAuthState('anonymous');
     } catch {
-      state.value = { status: 'unavailable' };
+      state.value = createPendingAuthState('unavailable');
     }
 
     return false;
@@ -143,7 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Another tab may have rotated the shared cookie session while this tab waited for the lock.
     const stored = readAccessToken();
     if (stored && stored.accessToken !== current.access.accessToken) {
-      state.value = { status: 'authenticated', user: current.user, access: stored };
+      state.value = createAuthenticatedState({ user: current.user, access: stored });
 
       return 'refreshed';
     }
@@ -158,7 +158,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       const access = saveAccessToken(token.accessToken, token.expiresIn, issuedAt);
       if (access) {
-        state.value = { status: 'authenticated', user: current.user, access };
+        state.value = createAuthenticatedState({ user: current.user, access });
 
         return 'refreshed';
       }
@@ -282,7 +282,7 @@ export const useAuthStore = defineStore('auth', () => {
     const current = state.value;
     if (!stored) {
       if (current.status === 'authenticated') {
-        state.value = { status: 'anonymous' };
+        state.value = createPendingAuthState('anonymous');
       }
 
       return;
@@ -300,7 +300,7 @@ export const useAuthStore = defineStore('auth', () => {
         return;
       }
 
-      state.value = { status: 'authenticated', user, access: stored };
+      state.value = createAuthenticatedState({ user, access: stored });
     } catch (error) {
       // A rejected token means that session is over; an outage leaves the state for the next check.
       if (isUnauthorized(error) && readAccessToken()?.accessToken === stored.accessToken) {

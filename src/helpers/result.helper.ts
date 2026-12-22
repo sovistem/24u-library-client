@@ -1,7 +1,13 @@
 import * as v from 'valibot';
 
 import { ApiError } from '@/api/api-error.class';
-import type { ApiResult, ParseResult } from '@/model/result.type';
+import {
+  createApiFailure,
+  createParseFailure,
+  createSuccessResult,
+  type ApiResult,
+  type ParseResult,
+} from '@/model/result.type';
 
 /** Validates `input` against a DTO schema without throwing. */
 export function parseDto<TSchema extends v.GenericSchema>(
@@ -11,7 +17,7 @@ export function parseDto<TSchema extends v.GenericSchema>(
   const result = v.safeParse(schema, input);
 
   if (result.success) {
-    return { success: true, data: result.output };
+    return createSuccessResult({ data: result.output });
   }
 
   const errors: Record<string, string[]> = {};
@@ -22,7 +28,7 @@ export function parseDto<TSchema extends v.GenericSchema>(
     (errors[path] ??= []).push(issue.message);
   }
 
-  return { success: false, errors, issues: result.issues };
+  return createParseFailure({ errors, issues: result.issues });
 }
 
 /**
@@ -31,12 +37,12 @@ export function parseDto<TSchema extends v.GenericSchema>(
  */
 export async function toApiResultAsync<T>(request: Promise<T>): Promise<ApiResult<T>> {
   try {
-    return { success: true, data: await request };
+    return createSuccessResult({ data: await request });
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
 
-    return { success: false, error };
+    return createApiFailure({ error });
   }
 }

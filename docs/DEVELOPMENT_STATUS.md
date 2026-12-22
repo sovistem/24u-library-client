@@ -607,8 +607,16 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - `src/model/result.type.ts`, `src/helpers/result.helper.ts` – ParseResult a parseDto pro veškerou validaci, ApiResult a toApiResultAsync pro mazání a export. Api interně dál vyhazuje ApiError kvůli opakování po 401 v AuthStore.
   - Enumy přesunuty do `src/enums`. Prettier se středníky, ESLint curly, padding-line-between-statements, no-console a kebab-case komponent v šablonách. JSDoc u exportů, emity po řádcích s komentářem.
   - 22. 12. 2026 – čistá instalace přes npm ci (lockfile beze změny): Oxlint, ESLint, vue-tsc, Vitest 213/213, build a audit produkčních závislostí bez nálezu. Plný audit hlásí 5 středních nálezů pod @vue/test-utils, bez force fix. Docker, Nginx a prohlížeč neověřeny.
+- [x] 10.15 Pojmenované typy a factory metody.
+  - `src/model/result.type.ts`, `src/helpers/result.helper.ts` – větve SuccessResult, ParseFailure, ApiFailure a factory createSuccessResult, createParseFailure, createApiFailure.
+  - `src/model/request-outcome.type.ts`, `src/helpers/latest-request.helper.ts` – RequestOutcome přesunut z helperu, factory pro done/failed/superseded.
+  - `src/model/state/auth-state.type.ts`, `src/model/state/book-detail-state.type.ts`, `src/stores/{auth,books}.store.ts` – stavy store přesunuty do modelu, všechna přiřazení stavu přes factory.
+  - `src/model/external-config-result.type.ts`, `src/externalconfig.ts` – pojmenovaný výsledek readExternalConfig místo `as const` literálu.
+  - `src/model/localData/{book-form,login-form}.data.ts` – BookFormValidation a LoginFormValidation s factory, parse() má explicitní návratový typ.
+  - `README.md`, `docs/AGENTS.md` – pravidlo pro pojmenované typy, factory a výjimky, aby se dodržovalo i dál.
+  - 22. 12. 2026 – vue-tsc, ESLint, Oxlint a Vitest 213/213 prošly. Chování beze změny, build a prohlížeč neověřeny.
 
-### Souhrn vlny 10 – dokončeno 12/14
+### Souhrn vlny 10 – dokončeno 13/15
 
 - 10.1 Shoda se zadáním, vzorek, veřejné repozitáře a commity ověřeny, mezery zapsány.
 - 10.2 Veřejný katalog, detail, tisk a výpadek API ověřeny, ručně vlastníkem.
@@ -624,3 +632,4 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 10.12 Finální review hotov, omezení v README.
 - 10.13 Zrušeno vlastníkem – CI mimo plán.
 - 10.14 Sjednocení kódu, odvození polí formuláře, rozdělení auth služby a ParseResult/ApiResult.
+- 10.15 Pojmenované typy s factory metodami, pravidlo v README a AGENTS.md.

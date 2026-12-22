@@ -18,6 +18,23 @@ export type BookFormField = LeafPaths<v.InferInput<typeof bookWriteSchema>>;
 /** i18n error keys of invalid fields. */
 export type BookFormErrors = Partial<Record<BookFormField, string>>;
 
+/** Book form that passed validation, with the request body to send. */
+export type ValidBookForm = { book: BookWriteRequest; errors: BookFormErrors };
+/** Book form that failed validation, with the i18n error key of each invalid field. */
+export type InvalidBookForm = { book: null; errors: BookFormErrors };
+/** Outcome of validating the book form. */
+export type BookFormValidation = ValidBookForm | InvalidBookForm;
+
+/** Creates a passed book form validation. */
+export function createValidBookForm(props: Pick<ValidBookForm, 'book'>): ValidBookForm {
+  return { book: props.book, errors: {} };
+}
+
+/** Creates a failed book form validation. */
+export function createInvalidBookForm(props: Pick<InvalidBookForm, 'errors'>): InvalidBookForm {
+  return { book: null, errors: props.errors };
+}
+
 /** Form state shaped after the write schema's input (`''` for empty text, `null` for empty numbers). */
 type BookFormValues = FormValues<v.InferInput<typeof bookWriteSchema>>;
 
@@ -58,12 +75,11 @@ export class BookFormLocalData {
     this.values = JSON.parse(this.initial) as BookFormValues;
   }
 
-  parse():
-    { book: BookWriteRequest; errors: BookFormErrors } | { book: null; errors: BookFormErrors } {
+  parse(): BookFormValidation {
     const result = parseDto(bookWriteSchema, this.values);
 
     if (result.success) {
-      return { book: result.data, errors: {} };
+      return createValidBookForm({ book: result.data });
     }
 
     const errors: BookFormErrors = {};
@@ -73,6 +89,6 @@ export class BookFormLocalData {
       }
     }
 
-    return { book: null, errors };
+    return createInvalidBookForm({ errors });
   }
 }

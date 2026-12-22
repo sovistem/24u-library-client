@@ -1,6 +1,11 @@
 import type { InjectionKey } from 'vue';
 import * as v from 'valibot';
 import { parseDto } from '@/helpers/result.helper';
+import {
+  createInvalidExternalConfigResult,
+  createValidExternalConfigResult,
+  type ExternalConfigResult,
+} from '@/model/external-config-result.type';
 
 declare global {
   interface Window {
@@ -26,14 +31,13 @@ export type ExternalConfig = v.InferOutput<typeof externalConfigSchema>;
 export const externalConfigKey: InjectionKey<ExternalConfig> = Symbol('externalConfig');
 
 /** Validates `window.config`; on failure returns the i18n key of the message to show. */
-export function readExternalConfig() {
+export function readExternalConfig(): ExternalConfigResult {
   const result = parseDto(externalConfigSchema, window.config);
   if (result.success) {
-    return { valid: true, config: result.data } as const;
+    return createValidExternalConfigResult({ config: result.data });
   }
 
-  return {
-    valid: false,
+  return createInvalidExternalConfigResult({
     error: result.issues[0].path ? 'config.invalidApiOrigin' : 'config.invalidFile',
-  } as const;
+  });
 }

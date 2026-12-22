@@ -229,7 +229,7 @@ describe('App', () => {
       expect(
         document.querySelector('img[src="x"], .book-detail b, .annotation a, main script'),
       ).toBeNull();
-      expect((window as { __xss?: number }).__xss).toBeUndefined();
+      expect(Reflect.get(window, '__xss')).toBeUndefined();
     } finally {
       wrapper.unmount();
     }

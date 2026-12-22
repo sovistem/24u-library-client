@@ -96,7 +96,9 @@ async function decodeErrorBody(data: unknown) {
   }
 
   try {
-    return JSON.parse(await data.text()) as unknown;
+    const parsed: unknown = JSON.parse(await data.text());
+
+    return parsed;
   } catch {
     return undefined;
   }

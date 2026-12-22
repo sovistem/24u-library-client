@@ -1,6 +1,6 @@
 import { AxiosError } from 'axios';
 import * as v from 'valibot';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
 import { AnonymousApi, AuthenticatedApi } from '@/api/api';
 import { createBooksAdminService } from '@/api/services/books.service';
@@ -94,7 +94,8 @@ describe('book write services', () => {
     await expect(createBooksAdminService(api()).importBooksAsync(file)).resolves.toEqual(result);
     const data = request.mock.lastCall?.[0].data;
     expect(data).toBeInstanceOf(FormData);
-    expect((data as FormData).get('file')).toBeInstanceOf(File);
+    assert(data instanceof FormData);
+    expect(data.get('file')).toBeInstanceOf(File);
 
     request.mockResolvedValueOnce({ status: 200, data: { ...result, totalItems: 4 } });
     await expect(createBooksAdminService(api()).importBooksAsync(file)).rejects.toMatchObject({
@@ -134,6 +135,8 @@ describe('book write services', () => {
   });
 
   it('never lets an anonymous client send a write', async () => {
+    // Calls a write method on an anonymous client on purpose to prove the runtime guard.
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- wrong client on purpose
     const anonymous = new AnonymousApi(origin) as unknown as AuthenticatedApi;
     await expect(
       AuthenticatedApi.prototype.postAsync.call(anonymous, '/api/books', v.unknown(), {

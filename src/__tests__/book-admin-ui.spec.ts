@@ -5,7 +5,7 @@ import PrimeVue from 'primevue/config';
 import ToastService from 'primevue/toastservice';
 import Tooltip from 'primevue/tooltip';
 import { nextTick, type Component } from 'vue';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnonymousApi, anonymousApiKey } from '@/api/api';
 import { ApiError } from '@/api/api-error.class';
@@ -36,6 +36,8 @@ function mountWith(component: Component, props: Record<string, unknown> = {}) {
   const pinia = createPinia();
   const wrapper = mount(component, {
     attachTo: document.body,
+    // `mountWith` serves several components, so their prop types cannot be named here.
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- generic test mount
     props: props as never,
     global: {
       plugins: [pinia, i18n, [PrimeVue, { locale: primeVueLocale }], ToastService],
@@ -264,7 +266,9 @@ describe('BookListExport', () => {
     await flushPromises();
     expect(request.mock.lastCall?.[0].url).toBe('/api/books/export');
     expect(click).toHaveBeenCalledOnce();
-    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('books.json');
+    const anchor = click.mock.contexts[0];
+    assert(anchor instanceof HTMLAnchorElement);
+    expect(anchor.download).toBe('books.json');
   });
 
   it('stops before the request when the result exceeds the import limit', async () => {

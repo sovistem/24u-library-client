@@ -35,8 +35,11 @@ function set(value: number | null) {
 
 // The left half of a star gives x.5, the right half a whole star.
 function valueAt(event: MouseEvent, star: number) {
-  const target = event.currentTarget as HTMLElement;
-  const { left, width } = target.getBoundingClientRect();
+  if (!(event.currentTarget instanceof HTMLElement)) {
+    return star;
+  }
+
+  const { left, width } = event.currentTarget.getBoundingClientRect();
 
   return event.clientX - left < width / 2 ? star - step : star;
 }

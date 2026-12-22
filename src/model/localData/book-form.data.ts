@@ -48,22 +48,28 @@ export function bookFormErrorKey(field: BookFormField) {
   return `bookForm.errors.${lastPathSegment(field)}`;
 }
 
+function createBookFormValues(book?: BookDetail): BookFormValues {
+  return {
+    title: book?.title ?? '',
+    author: {
+      givenNames: book?.author.givenNames ?? '',
+      familyName: book?.author.familyName ?? '',
+    },
+    publicationYear: book?.publicationYear ?? null,
+    annotation: book?.annotation ?? '',
+    rating: book?.rating ?? null,
+  };
+}
+
 /** Editable book form state with dirty tracking and client-side validation. */
 export class BookFormLocalData {
   values: BookFormValues;
+  private readonly book: BookDetail | undefined;
   private readonly initial: string;
 
   constructor(book?: BookDetail) {
-    this.values = {
-      title: book?.title ?? '',
-      author: {
-        givenNames: book?.author.givenNames ?? '',
-        familyName: book?.author.familyName ?? '',
-      },
-      publicationYear: book?.publicationYear ?? null,
-      annotation: book?.annotation ?? '',
-      rating: book?.rating ?? null,
-    };
+    this.book = book;
+    this.values = createBookFormValues(book);
     this.initial = JSON.stringify(this.values);
   }
 
@@ -72,7 +78,7 @@ export class BookFormLocalData {
   }
 
   reset() {
-    this.values = JSON.parse(this.initial) as BookFormValues;
+    this.values = createBookFormValues(this.book);
   }
 
   parse(): BookFormValidation {

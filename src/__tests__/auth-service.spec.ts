@@ -51,12 +51,15 @@ describe('authentication services', () => {
   it('rejects invalid origins and paths before dispatch', async () => {
     expect(() => new AnonymousApi(origin + '/api')).toThrow('Invalid API origin');
     for (const path of ['//example.org/api/auth/me', '/api/../auth/me', '/api/auth/me?x=1']) {
+      // The test feeds paths the type forbids to prove the runtime guard.
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- invalid input on purpose
       await expect(authenticated.getAsync(path as `/api/${string}`, v.string())).rejects.toThrow(
         'Invalid API path',
       );
     }
 
     await expect(
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- invalid input on purpose
       authenticated.postAuthAsync('/api/books' as '/api/auth/login', v.string()),
     ).rejects.toThrow('Invalid authentication endpoint');
     expect(request).not.toHaveBeenCalled();

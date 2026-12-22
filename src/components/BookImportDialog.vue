@@ -94,7 +94,11 @@ async function checkFileAsync(selected: File): Promise<string | null> {
 }
 
 async function selectFileAsync(event: Event) {
-  const selected = (event.target as HTMLInputElement).files?.[0] ?? null;
+  if (!(event.target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  const selected = event.target.files?.[0] ?? null;
   file.value = null;
   failure.value = null;
   result.value = null;

@@ -56,6 +56,9 @@ export function schemaLeafPaths<TSchema extends v.ObjectSchema<v.ObjectEntries, 
     );
   };
 
+  // Valibot exposes no runtime type for its schema tree and the paths are computed at runtime,
+  // so both ends need an assertion; `schemaLeafPaths` tests cover the result.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- no runtime schema type
   return walk(schema as unknown as SchemaNode, '') as LeafPaths<v.InferInput<TSchema>>[];
 }
 

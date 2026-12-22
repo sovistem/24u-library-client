@@ -47,6 +47,11 @@ export default defineConfigWithVueTs(
       // Every if/else/loop body in braces, so early returns sit on their own line.
       curly: ['error', 'all'],
       'no-console': 'error',
+      // `any` switches type checking off; use `unknown` and narrow it.
+      '@typescript-eslint/no-explicit-any': 'error',
+      // Assertions (`as`, `<T>x`) hide type errors. Narrow with guards or valibot instead;
+      // `as const` stays allowed. A truly unavoidable one needs a disable comment with a reason.
+      '@typescript-eslint/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       // A blank line before returns and after blocks keeps the logical steps visible.
       'padding-line-between-statements': [
         'warn',

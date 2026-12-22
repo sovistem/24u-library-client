@@ -622,8 +622,16 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - `src/__tests__/{auth-store,login-dialog,app-root}.spec.ts` – očekávané hodnoty přes enumy.
   - `README.md`, `docs/AGENTS.md` – pravidlo, kdy enum a kdy literální union.
   - 22. 12. 2026 – vue-tsc, ESLint, Oxlint a Vitest 213/213 prošly. Build a prohlížeč neověřeny.
+- [x] 10.17 Zákaz `any` a type assertions.
+  - `eslint.config.ts` – `@typescript-eslint/no-explicit-any` a `consistent-type-assertions` (assertionStyle never, `as const` povolen) jako error.
+  - `src/api/api.ts`, `src/components/{BookImportDialog,RatingInput}.vue` – assertion nahrazen typovanou proměnnou a instanceof guardy.
+  - `src/model/localData/book-form.data.ts` – reset přes createBookFormValues místo `JSON.parse(...) as`.
+  - `src/__tests__/{app-root,book-admin-ui,books-write,rating-input}.spec.ts` – Reflect.get, `assert(x instanceof T)` a `new DOMRect` místo assertion.
+  - Ponechané výjimky s disable komentářem a důvodem: `src/helpers/form-fields.helper.ts` (runtime průchod Valibot schématem), `src/__tests__/{auth-service,books-write,book-admin-ui}.spec.ts` (záměrně neplatný vstup, obecný mount).
+  - `README.md`, `docs/AGENTS.md` – pravidlo a postup pro výjimky.
+  - 22. 12. 2026 – vue-tsc, ESLint, Oxlint a Vitest 213/213 prošly. Build a prohlížeč neověřeny.
 
-### Souhrn vlny 10 – dokončeno 14/16
+### Souhrn vlny 10 – dokončeno 15/17
 
 - 10.1 Shoda se zadáním, vzorek, veřejné repozitáře a commity ověřeny, mezery zapsány.
 - 10.2 Veřejný katalog, detail, tisk a výpadek API ověřeny, ručně vlastníkem.
@@ -641,3 +649,4 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 10.14 Sjednocení kódu, odvození polí formuláře, rozdělení auth služby a ParseResult/ApiResult.
 - 10.15 Pojmenované typy s factory metodami, pravidlo v README a AGENTS.md.
 - 10.16 Statusy a výsledky jako enumy v src/enums, pravidlo v README a AGENTS.md.
+- 10.17 Zákaz `any` a type assertions v ESLint, výjimky zdůvodněny.

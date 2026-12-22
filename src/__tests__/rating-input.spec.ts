@@ -22,7 +22,7 @@ function mountRating(modelValue: number | null, disabled = false) {
 // jsdom has no layout, so give every star a 40px box starting at x = 0.
 function clickStar(wrapper: ReturnType<typeof mountRating>, star: number, half: 'left' | 'right') {
   const element = wrapper.findAll('.star')[star - 1]!.element;
-  element.getBoundingClientRect = () => ({ left: 0, width: 40 }) as DOMRect;
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 40, 0);
   element.dispatchEvent(
     new MouseEvent('click', { clientX: half === 'left' ? 10 : 30, bubbles: true }),
   );

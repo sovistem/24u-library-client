@@ -14,10 +14,12 @@ const requiredText = v.pipe(
   v.nonEmpty(),
 )
 
+/** Current year in UTC, the upper bound for a publication year. */
 export function currentUtcYear() {
   return new Date().getUTCFullYear()
 }
 
+/** Request body for creating or updating a book. */
 export const bookWriteSchema = v.object({
   title: requiredText,
   author: v.object({
@@ -46,4 +48,5 @@ export const bookWriteSchema = v.object({
   ),
 })
 
+/** Normalised book create/update request body. */
 export type BookWriteRequest = v.InferOutput<typeof bookWriteSchema>

@@ -41,6 +41,7 @@ function createStore() {
   app.use(pinia)
   const store = useAuthStore(pinia)
   stores.push(store)
+
   return store
 }
 
@@ -54,16 +55,22 @@ function stubLocks() {
         names.push(name)
         const run = tail.then(task)
         tail = run.catch(() => undefined)
+
         return run
       },
     },
   })
+
   return names
 }
 
 function publishFromOtherTab(value: string | null) {
-  if (value === null) localStorage.removeItem(accessTokenStorageKey)
-  else localStorage.setItem(accessTokenStorageKey, value)
+  if (value === null) {
+    localStorage.removeItem(accessTokenStorageKey)
+  } else {
+    localStorage.setItem(accessTokenStorageKey, value)
+  }
+
   window.dispatchEvent(
     new StorageEvent('storage', { key: accessTokenStorageKey, storageArea: localStorage }),
   )
@@ -184,6 +191,7 @@ describe('authentication startup', () => {
       request
         .mockImplementationOnce(async () => {
           vi.setSystemTime(Date.now() + 2000)
+
           return { status: 200, data: user }
         })
         .mockResolvedValueOnce(unauthorized)
@@ -212,13 +220,17 @@ describe('authentication startup', () => {
     'preserves the token on %s without refresh',
     async (failure) => {
       const access = saveAccessToken(token.accessToken, 900)
-      if (failure === 'timeout') request.mockRejectedValue(new AxiosError('Timeout', 'ETIMEDOUT'))
-      else if (failure === 'forbidden')
+      if (failure === 'timeout') {
+        request.mockRejectedValue(new AxiosError('Timeout', 'ETIMEDOUT'))
+      } else if (failure === 'forbidden') {
         request.mockResolvedValue({
           status: 403,
           data: { ...unauthorized.data, status: 403, code: 'FORBIDDEN' },
         })
-      else request.mockResolvedValue({ status: 401, data: {} })
+      } else {
+        request.mockResolvedValue({ status: 401, data: {} })
+      }
+
       const store = createStore()
       await store.initializeAsync()
       expect(request).toHaveBeenCalledOnce()
@@ -251,6 +263,7 @@ describe('logout', () => {
     request.mockResolvedValueOnce({ status: 200, data: user })
     const store = createStore()
     await store.initializeAsync()
+
     return { store, access }
   }
 
@@ -287,9 +300,12 @@ describe('logout', () => {
     'clears local state after an unconfirmed %s logout',
     async (failure) => {
       const { store } = await authenticatedStore()
-      if (failure === 'network')
+      if (failure === 'network') {
         request.mockRejectedValueOnce(new AxiosError('Offline', 'ERR_NETWORK'))
-      else request.mockRejectedValueOnce(new AxiosError('Timeout', 'ETIMEDOUT'))
+      } else {
+        request.mockRejectedValueOnce(new AxiosError('Timeout', 'ETIMEDOUT'))
+      }
+
       expect(await store.logoutAsync()).toBe('unconfirmed')
       expect(store.state).toEqual({ status: 'anonymous' })
       expect(readAccessToken()).toBeNull()
@@ -317,6 +333,7 @@ describe('session refresh', () => {
     request.mockResolvedValueOnce({ status: 200, data: user })
     const store = createStore()
     await store.initializeAsync()
+
     return store
   }
 
@@ -326,7 +343,10 @@ describe('session refresh', () => {
     const before = Date.now()
     expect(await store.refreshSessionAsync()).toBe('refreshed')
     const config = request.mock.lastCall?.[0]
-    if (!config) throw new Error('Missing request')
+    if (!config) {
+      throw new Error('Missing request')
+    }
+
     expect(config.url).toBe('/api/auth/refresh')
     expect(config.withCredentials).toBe(true)
     expect(config.headers.Authorization).toBeUndefined()
@@ -417,6 +437,7 @@ describe('protected requests', () => {
     const store = createStore()
     await store.initializeAsync()
     request.mockClear()
+
     return store
   }
 
@@ -478,7 +499,10 @@ describe('protected requests', () => {
   it('shares one refresh between concurrent 401 responses', async () => {
     const store = await signedInStore()
     request.mockImplementation(async (config) => {
-      if (config.url === '/api/auth/refresh') return { status: 200, data: rotated }
+      if (config.url === '/api/auth/refresh') {
+        return { status: 200, data: rotated }
+      }
+
       return config.headers.Authorization === 'Bearer ' + rotated.accessToken
         ? { status: 200, data: user }
         : unauthorized
@@ -529,6 +553,7 @@ describe('cross-tab coordination', () => {
     const store = createStore()
     await store.initializeAsync()
     request.mockClear()
+
     return store
   }
 
@@ -554,6 +579,7 @@ describe('cross-tab coordination', () => {
       locks: {
         request: async (_: string, task: () => Promise<unknown>) => {
           localStorage.setItem(accessTokenStorageKey, record(rotated.accessToken))
+
           return task()
         },
       },

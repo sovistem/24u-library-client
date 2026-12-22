@@ -6,6 +6,7 @@ import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } 
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/api-error.class'
+import { toApiResultAsync } from '@/helpers/result.helper'
 import PencilIcon from '@/components/icons/PencilIcon.vue'
 import StarIcon from '@/components/icons/StarIcon.vue'
 import TrashIcon from '@/components/icons/TrashIcon.vue'
@@ -24,7 +25,16 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{ close: []; closed: []; changed: []; deleted: [] }>()
+const emit = defineEmits<{
+  /** The user asked to close (and confirmed leaving unsaved edits); the parent hides the drawer. */
+  close: []
+  /** The leave animation finished, so the parent may unmount the drawer. */
+  closed: []
+  /** The book was saved; the parent should reload anything that shows it. */
+  changed: []
+  /** The book is gone, deleted now or already missing on the server. */
+  deleted: []
+}>()
 
 const form = useTemplateRef('form')
 const header = useTemplateRef('header')
@@ -46,26 +56,42 @@ function focusEditButton() {
 
 function loadDetail() {
   editing.value = false
-  if (props.id) void booksStore.loadDetailAsync(props.id)
-  else booksStore.cancelDetailRequest()
+  if (props.id) {
+    void booksStore.loadDetailAsync(props.id)
+  } else {
+    booksStore.cancelDetailRequest()
+  }
 }
 
 async function leaveEditingAsync() {
-  if (form.value?.submitting) return false
-  if (form.value?.dirty && !(await confirmDiscard())) return false
+  if (form.value?.submitting) {
+    return false
+  }
+
+  if (form.value?.dirty && !(await confirmDiscard())) {
+    return false
+  }
+
   editing.value = false
   await nextTick()
   focusEditButton()
+
   return true
 }
 
 async function requestCloseAsync() {
-  if (editing.value && !(await leaveEditingAsync())) return
+  if (editing.value && !(await leaveEditingAsync())) {
+    return
+  }
+
   emit('close')
 }
 
 async function saveAsync(changes: BookWriteRequest) {
-  if (!book.value) return
+  if (!book.value) {
+    return
+  }
+
   await booksStore.updateBookAsync(book.value.id, changes)
 }
 
@@ -79,7 +105,10 @@ async function finishSavingAsync() {
 
 async function deleteAsync() {
   const current = book.value
-  if (!current || deleting.value) return
+  if (!current || deleting.value) {
+    return
+  }
+
   const accepted = await confirm({
     header: t('bookDelete.title'),
     message: t('bookDelete.message', { title: current.title }),
@@ -87,25 +116,30 @@ async function deleteAsync() {
     rejectLabel: t('common.cancel'),
     danger: true,
   })
-  if (!accepted) return
+  if (!accepted) {
+    return
+  }
 
   deleting.value = true
-  try {
-    await booksStore.deleteBookAsync(current.id)
+  const result = await toApiResultAsync(booksStore.deleteBookAsync(current.id)).finally(() => {
+    deleting.value = false
+  })
+
+  if (result.success) {
     notification.showSuccess(t('bookDelete.done', { title: current.title }))
     emit('deleted')
-  } catch (error) {
-    // 404 means the book is already gone, which is the requested outcome.
-    if (ApiError.matches(error, 404, 'NOT_FOUND')) {
-      notification.showSuccess(t('bookDelete.alreadyGone'))
-      emit('deleted')
-    } else if (ApiError.isOutcomeUnknown(error)) {
-      notification.showError(t('bookDelete.outcomeUnknown'))
-    } else {
-      notification.showError(t('bookDelete.failed'))
-    }
-  } finally {
-    deleting.value = false
+
+    return
+  }
+
+  // 404 means the book is already gone, which is the requested outcome.
+  if (ApiError.matches(result.error, 404, 'NOT_FOUND')) {
+    notification.showSuccess(t('bookDelete.alreadyGone'))
+    emit('deleted')
+  } else if (ApiError.isOutcomeUnknown(result.error)) {
+    notification.showError(t('bookDelete.outcomeUnknown'))
+  } else {
+    notification.showError(t('bookDelete.failed'))
   }
 }
 
@@ -118,7 +152,9 @@ watch(() => props.id, loadDetail, { immediate: true })
 watch(
   () => authStore.verifiedUser,
   (user) => {
-    if (!user) editing.value = false
+    if (!user) {
+      editing.value = false
+    }
   },
 )
 </script>
@@ -153,7 +189,7 @@ watch(
             :disabled="deleting"
             @click="editing = true"
           >
-            <PencilIcon />
+            <pencil-icon />
           </Button>
           <Button
             variant="text"
@@ -165,12 +201,12 @@ watch(
             :disabled="deleting"
             @click="deleteAsync"
           >
-            <TrashIcon />
+            <trash-icon />
           </Button>
         </template>
       </div>
     </template>
-    <BookForm
+    <book-form
       v-if="editing && book && authStore.verifiedUser"
       ref="form"
       :key="book.id"
@@ -210,7 +246,7 @@ watch(
         class="rating"
       >
         <span aria-hidden="true">
-          <StarIcon
+          <star-icon
             v-for="star in 5"
             :key="star"
             :value="book.rating - (star - 1)"

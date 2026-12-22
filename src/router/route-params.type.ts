@@ -1,11 +1,12 @@
 import type { RouteRecordInfo } from 'vue-router'
 
 import type { BooksQuery } from '@/model/dto/book-list.request'
-import type { Route } from './route.enum'
+import type { Route } from '@/enums/route.enum'
 import type { routePaths } from './route.registry'
 
 type NoParams = Record<string, never>
 
+/** Params of every route, keyed by route name. */
 export type RouteParams = {
   [Route.Dashboard]: NoParams
   [Route.Books]: NoParams
@@ -13,8 +14,7 @@ export type RouteParams = {
   [Route.NotFound]: { pathMatch: string[] }
 }
 
-
-// Vue Router allows omitted params for relative navigation. Our targets must be self-contained.
+/** Vue Router allows omitted params for relative navigation. Our targets must be self-contained. */
 export type RouteTarget<R extends Route = Route> = {
   [Name in R]: { name: Name } & (RouteParams[Name] extends NoParams
     ? { params?: never }

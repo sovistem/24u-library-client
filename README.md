@@ -152,7 +152,8 @@ The file is a public script: never put secrets in it and keep it writable only b
 
 | Location | Responsibility | Example |
 |---|---|---|
-| `src/router/` | Router setup, route names and paths | `index.ts`, `route.enum.ts`, `route.registry.ts` |
+| `src/router/` | Router setup and paths | `index.ts`, `route.registry.ts` |
+| `src/enums/` | Shared enums (route names, breakpoints) | `route.enum.ts`, `breakpoint.enum.ts` |
 | `src/views/` | Route-level pages, loaded on demand | `BooksView.vue` |
 | `src/layouts/` | Shared page layout | `AppLayout.vue` |
 | `src/components/` | UI elements and forms | `BookDetailDrawer.vue`, `BookForm.vue`, `RatingInput.vue` |
@@ -163,13 +164,16 @@ The file is a public script: never put secrets in it and keep it writable only b
 | `src/api/services/` | One function per endpoint | `books.service.ts` |
 | `src/model/dto/` | Valibot schemas and inferred API types | `book-write.request.ts` |
 | `src/model/localData/` | Editable form state and validation | `book-form.data.ts` |
-| `src/helpers/` | Shared utilities | `access-token.helper.ts` |
+| `src/model/` | Shared types such as `ParseResult` and `ApiResult` | `result.type.ts` |
+| `src/helpers/` | Shared utilities | `access-token.helper.ts`, `result.helper.ts` |
 | `src/i18n/` | Czech UI messages | `cs.json` |
 | `src/assets/styles/` | SCSS variables, mixins and the PrimeVue preset | `_colors.scss` |
 | `src/__tests__/` | Unit and component tests | `app-root.spec.ts` |
 
 - **Naming:** PascalCase for Vue files and types, `kebab-case.type.ts` for TypeScript files, camelCase for functions and the `Async` suffix for asynchronous ones. Import across `src` folders with `@/`.
-- **Data flow:** a view calls its Pinia store, the store calls a service, the service calls `api.ts` (roughly controller → application service → typed `HttpClient` in .NET). Valibot schemas play the role of DTOs with validation attributes: API responses are parsed, form data is validated in LocalData before anything is sent.
+- **Templates:** components are written in kebab-case (`<book-create-drawer>`); single-word names such as `Button` or `Dialog` stay PascalCase so they never collide with native elements. ESLint enforces this.
+- **Code style:** Prettier with semicolons; ESLint requires braces on every `if`, a blank line before `return` and after blocks, and forbids `console`. Every export carries a short JSDoc comment; emits are declared one per line with a comment.
+- **Data flow:** a view calls its Pinia store, the store calls a service, the service calls `api.ts` (roughly controller → application service → typed `HttpClient` in .NET). Valibot schemas play the role of DTOs with validation attributes: API responses are parsed, form data is validated in LocalData before anything is sent. Validation goes through `parseDto`, which returns a `ParseResult` (`{ success: true, data }` or `{ success: false, errors, issues }`). Form field lists and error keys are derived from the schema (`schemaLeafPaths`), so renaming a schema field cannot leave the form behind. Components may wrap a store call in `toApiResultAsync` to branch on an `ApiResult` instead of using try/catch; non-API errors still throw.
 - **Stores:** Dashboard and Books each have one setup store; the detail drawer shares the Books store. The auth and layout stores are shared by the whole app.
 
 ## Styles
@@ -191,7 +195,7 @@ The file is a public script: never put secrets in it and keep it writable only b
 }
 ```
 
-`breakpoint-up(md)` starts at 768px; `breakpoint-down(md)` applies strictly below it. `--breakpoint-xs` to `--breakpoint-xxl` on `:root` serve JavaScript; the `v-breakpoint` directive adds `bp-*` classes from one shared ResizeObserver.
+`breakpoint-up(md)` starts at 768px; `breakpoint-down(md)` applies strictly below it. `--breakpoint-xs` to `--breakpoint-xxl` on `:root` serve JavaScript; `AppLayout` applies the current `bp-*` class from the layout store, which uses one shared ResizeObserver.
 
 ## Authentication and sessions
 
@@ -224,7 +228,7 @@ The file is a public script: never put secrets in it and keep it writable only b
 
 **Commands that edit files:** `npm run lint` applies Oxlint and ESLint fixes and `npm run format` rewrites `src/` with Prettier. Review the diff before committing.
 
-**Last verification (18 December 2026):** a clean install from the lockfile passed both linters, the type check, all 210 tests, the build and the production audit (zero findings). The full audit reports five moderate findings in development tooling under `@vue/test-utils`; no forced fix was applied. The Nginx image was checked against the local API in a container and in headless Chrome without CSP violations.
+**Last verification (22 December 2026):** a clean install from the lockfile passed both linters, the type check, all 213 tests, the build and the production audit (zero findings). The full audit reports five moderate findings in development tooling under `@vue/test-utils`; no forced fix was applied. The Nginx image was last checked against the local API in a container and in headless Chrome without CSP violations on 18 December 2026.
 
 ## Known limitations
 

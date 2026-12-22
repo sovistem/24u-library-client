@@ -44,6 +44,7 @@ function mountWith(component: Component, props: Record<string, unknown> = {}) {
       stubs: { teleport: true },
     },
   })
+
   return { wrapper, pinia }
 }
 
@@ -79,8 +80,10 @@ describe('BookForm', () => {
     let finish: () => void = () => undefined
     const save = (book: BookWriteRequest) => {
       calls.push(book)
+
       return new Promise<void>((resolve) => (finish = resolve))
     }
+
     const { wrapper } = mountWith(BookForm, { submitLabel: 'Uložit', save })
     await nextTick()
     await wrapper.get('form').trigger('submit')
@@ -134,6 +137,7 @@ describe('BookForm', () => {
       submitLabel: 'Uložit',
       save: () => {
         attempts++
+
         return Promise.reject(new ApiError('timeout'))
       },
     })
@@ -160,6 +164,7 @@ describe('BookImportDialog', () => {
       import: { maxFileSizeBytes: 1024, maxItems: 2 },
       export: { enabled: false },
     }
+
     return mounted
   }
 
@@ -245,6 +250,7 @@ describe('BookListExport', () => {
     request.mockResolvedValueOnce({ status: 200, data: user })
     await useAuthStore(pinia).initializeAsync()
     request.mockClear()
+
     return wrapper
   }
 

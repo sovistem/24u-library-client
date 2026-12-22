@@ -1,7 +1,8 @@
-import { Route } from '@/router/route.enum'
+import { Route } from '@/enums/route.enum'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { RouteTarget } from '@/router/route-params.type'
 
+/** Typed route targets for `router.push` and `RouterLink`. */
 export const routeTo = {
   dashboard(): RouteTarget<Route.Dashboard> {
     return { name: Route.Dashboard }

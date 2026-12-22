@@ -1,9 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router'
 
-import { Route } from './route.enum'
+import { Route } from '@/enums/route.enum'
 
 const booksPath = '/books'
 
+/** URL path of every route, keyed by route name. */
 export const routePaths = {
   [Route.Dashboard]: '/',
   [Route.Books]: booksPath,
@@ -20,6 +21,7 @@ const routeViews = {
   [Route.NotFound]: () => import('@/views/NotFoundView.vue'),
 } satisfies Record<Route, () => Promise<unknown>>
 
+/** Route records registered with the router. */
 export const routes: RouteRecordRaw[] = Object.values(Route).map((name) => ({
   name,
   path: routePaths[name],

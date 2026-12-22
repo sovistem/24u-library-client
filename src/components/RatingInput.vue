@@ -26,7 +26,10 @@ const preview = ref<number | null>(null)
 const { t, n } = useI18n()
 
 function set(value: number | null) {
-  if (props.disabled) return
+  if (props.disabled) {
+    return
+  }
+
   model.value = value === null ? null : Math.min(max, Math.max(step, value))
 }
 
@@ -34,6 +37,7 @@ function set(value: number | null) {
 function valueAt(event: MouseEvent, star: number) {
   const target = event.currentTarget as HTMLElement
   const { left, width } = target.getBoundingClientRect()
+
   return event.clientX - left < width / 2 ? star - step : star
 }
 
@@ -50,7 +54,10 @@ function onKeydown(event: KeyboardEvent) {
     Backspace: () => null,
   }
   const next = keys[event.key]
-  if (!next) return
+  if (!next) {
+    return
+  }
+
   event.preventDefault()
   set(next())
 }
@@ -85,7 +92,7 @@ const valueText = computed(() =>
         @mousemove="disabled || (preview = valueAt($event, star))"
         @click="set(valueAt($event, star))"
       >
-        <StarIcon :value="shown - (star - 1)" />
+        <star-icon :value="shown - (star - 1)" />
       </span>
     </div>
     <span
@@ -103,7 +110,7 @@ const valueText = computed(() =>
       :disabled="disabled"
       @click="set(null)"
     >
-      <CloseIcon />
+      <close-icon />
     </button>
   </div>
 </template>

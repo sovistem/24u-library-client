@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { currentUtcYear } from '@/model/dto/book-write.request'
-import { BookFormLocalData } from '@/model/localData/book-form.data'
+import {
+  BookFormLocalData,
+  bookFormErrorKey,
+  bookFormFields,
+} from '@/model/localData/book-form.data'
 
 const detail = {
   id: '01936abc-7def-7000-8000-123456789abc',
@@ -99,5 +103,19 @@ describe('book form data', () => {
     data.reset()
     expect(data.dirty).toBe(false)
     expect(data.values.author.givenNames).toBe('Frank')
+  })
+})
+
+describe('book form fields', () => {
+  it('derives every leaf path and error key from the write schema', () => {
+    expect([...bookFormFields].sort()).toEqual([
+      'annotation',
+      'author.familyName',
+      'author.givenNames',
+      'publicationYear',
+      'rating',
+      'title',
+    ])
+    expect(bookFormErrorKey('author.familyName')).toBe('bookForm.errors.familyName')
   })
 })

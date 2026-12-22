@@ -33,12 +33,14 @@ onUnmounted(dashboardStore.cancelLoading)
             <span
               class="visually-hidden"
               role="status"
-            >{{ t('common.loading') }}</span>
+              >{{ t('common.loading') }}</span
+            >
           </template>
           <span
             v-else-if="dashboardStore.totalBooks !== null"
             class="card-value"
-          >{{ dashboardStore.totalBooks }}</span>
+            >{{ dashboardStore.totalBooks }}</span
+          >
           <template v-else>
             {{ t('dashboard.loadError') }}
             <Button

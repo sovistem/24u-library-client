@@ -10,6 +10,7 @@ const problemSchema = v.object({
 
 type ErrorKind = 'cancelled' | 'timeout' | 'network' | 'invalidResponse' | 'http'
 
+/** Any failed API call: transport problems, invalid responses, or HTTP Problem Details. */
 export class ApiError extends Error {
   readonly kind: ErrorKind
   readonly status?: number
@@ -45,6 +46,7 @@ export class ApiError extends Error {
     if (!result.success || result.output.status !== status) {
       return new ApiError('invalidResponse', status)
     }
+
     return new ApiError('http', status, result.output)
   }
 }

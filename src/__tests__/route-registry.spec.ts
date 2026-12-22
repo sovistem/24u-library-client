@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter, RouterLink } from 'vue-router'
 import { routeTo } from '@/helpers/route-target.helper.ts'
 import type { BooksQuery } from '@/model/dto/book-list.request'
 import type { RouteTarget } from '@/router/route-params.type'
-import { Route } from '@/router/route.enum'
+import { Route } from '@/enums/route.enum'
 import { routes } from '@/router/route.registry'
 
 describe('route registry', () => {
@@ -35,7 +35,10 @@ describe('route registry', () => {
     const detail = router.resolve(target)
     expect(detail.path).toBe('/books/42')
     const resolved = router.resolve(detail.path)
-    if (resolved.name !== Route.BookDetail) throw new Error('Expected book detail')
+    if (resolved.name !== Route.BookDetail) {
+      throw new Error('Expected book detail')
+    }
+
     expectTypeOf(resolved.params.id).toEqualTypeOf<string>()
     expect(resolved.params.id).toBe('42')
   })
@@ -72,7 +75,10 @@ describe('route registry', () => {
     const detail = routeTo.bookDetail('42', query)
     const link = mount(RouterLink, { props: { to: detail }, global: { plugins: [router] } })
     const href = link.get('a').attributes('href')
-    if (!href) throw new Error('RouterLink did not render an href')
+    if (!href) {
+      throw new Error('RouterLink did not render an href')
+    }
+
     expect(router.resolve(href).query).toEqual(catalog.query)
     await router.push(detail)
     expect(router.currentRoute.value.fullPath).toBe(href)

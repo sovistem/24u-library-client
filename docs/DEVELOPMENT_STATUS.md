@@ -19,13 +19,13 @@ Přednost mají P0, včetně společné instalace. P1 řešit podle času až po
 ## Dohody a pracovní volby
 
 - F-01 až F-04. Světlá Aura, petrolejová #096B72, lokální Inter a horizontální navigace dle 3.1. SCSS má jeden zdroj barev. Primární je základ, sekundární hover, terciární stisk (:active). Pro tmavší odstíny použít sass:color a color.adjust, ověřit čitelnost a viditelný focus.
-- F-05. TypeScript používá kebab-case.type.ts, např. environment.enum.ts, books.service.ts, books.store.ts a book-write.request.ts. Vue komponenty PascalCase.vue, třídy PascalCase, metody camelCase, asynchronní metody se suffixem Async. Kód a komentáře anglicky.
-- F-06 a F-07. Schémata Valibot v src/api/dto jsou zdrojem typů DTO. Výstup přes InferOutput, pro rozepsané formuláře DeepPartial<InferInput> nad příslušným schématem. LocalData drží pracovní kopii, inicializuje, resetuje a vrací buď chyby s cestami polí, nebo validovaný výstup pro službu. Rozlišit prázdný vstup, null a vynechanou hodnotu. Neodesílat částečný model. Pro odpovědi stačí schéma a výstup. Neplatnou odpověď hlásit odděleně od chyb uživatelského vstupu. Server validuje nezávisle.
-- U každého formuláře vznikají validační chyby při převodu formulářových dat na DTO. LocalData použije Valibot safeParse a podle celé cesty chyby (včetně vnořených polí) předá první přeloženou zprávu každému chybnému FormField. Při neúspěchu nic neodesílat, zachovat hodnoty a zaměřit první chybné pole. Při dalším přepočtu odstranit opravené chyby. Chyby bez vazby na pole zobrazit u formuláře. Ověřit více chyb najednou. API dostane jen úspěšně parsovaný výstup.
+- F-05. TypeScript používá kebab-case.type.ts, např. environment.enum.ts, books.service.ts, books.store.ts a book-write.request.ts. Vue komponenty PascalCase.vue, v šablonách kebab-case (jednoslovné komponenty PascalCase kvůli kolizi s nativními prvky), enumy v src/enums, třídy PascalCase, metody camelCase, asynchronní metody se suffixem Async. Kód a komentáře anglicky.
+- F-06 a F-07. Schémata Valibot v src/model/dto jsou zdrojem typů DTO. Výstup přes InferOutput, pro rozepsané formuláře DeepPartial<InferInput> nad příslušným schématem. LocalData drží pracovní kopii, inicializuje, resetuje a vrací buď chyby s cestami polí, nebo validovaný výstup pro službu. Rozlišit prázdný vstup, null a vynechanou hodnotu. Neodesílat částečný model. Pro odpovědi stačí schéma a výstup. Neplatnou odpověď hlásit odděleně od chyb uživatelského vstupu. Server validuje nezávisle.
+- U každého formuláře vznikají validační chyby při převodu formulářových dat na DTO. LocalData použije parseDto (ParseResult nad Valibot safeParse) a podle celé cesty chyby (včetně vnořených polí) předá první přeloženou zprávu každému chybnému FormField. Při neúspěchu nic neodesílat, zachovat hodnoty a zaměřit první chybné pole. Při dalším přepočtu odstranit opravené chyby. Chyby bez vazby na pole zobrazit u formuláře. Ověřit více chyb najednou. API dostane jen úspěšně parsovaný výstup.
 - F-08. Bez modulů. Společná doprava v src/api/api.ts, src/api/services má jednu metodu pro každý používaný endpoint. Služby neřídí UI. Komponenty a Pinia setup stores používají Composition API. V src/views má každé datové view jeden vlastní store v src/stores. DashboardStore a BooksStore orchestrují načítání. Detail sdílí BooksStore. AuthStore a LayoutStore jsou společné. Čistě statická 404 nepotřebuje prázdný store. Načítání tabulky vyčlenit do composable až při opakovaném použití.
 - Při odchodu z view ukončit nepotřebné požadavky a sledování. Při návratu ověřit aktuálnost dat. URL je autorita pro query a ID. Koncept formuláře zůstává lokální. Přidání, editace, import a login bez samostatné URL.
 - F-09. Konfigurovat pouze origin API (`apiOrigin`), např. `http://localhost:8080` nebo `https://api.test.com`. Každá metoda služby uvádí celou cestu od kořene včetně `/api`. Při vývoji přímé volání s CORS, v Dockeru společný origin. Statické UI texty, validace, aria a tooltipy přes vue-i18n v češtině.
-- F-10. Veřejná konfigurace po vzoru eSigno GO. V index.html načíst /config.js z public před vstupním modulem. src/externalconfig.ts ověří window.config jako unknown přes Valibot safeParse a vystaví typovaný výstup InferOutput. Pouze tento soubor čte globální objekt. Validovat před vytvořením API klienta, obnovou relace a mountem. Při chybě zastavit start a zobrazit lokalizovaný název chybného pole bez výpisu hodnot. Konfigurace je veřejný spustitelný skript, měnit ji smí jen správce nasazení. Žádné tokeny ani tajné údaje. Změny se projeví po obnovení stránky bez nového buildu.
+- F-10. Veřejná konfigurace po vzoru eSigno GO. V index.html načíst /config.js z public před vstupním modulem. src/externalconfig.ts ověří window.config jako unknown přes parseDto (Valibot) a vystaví typovaný výstup InferOutput. Pouze tento soubor čte globální objekt. Validovat před vytvořením API klienta, obnovou relace a mountem. Při chybě zastavit start a zobrazit lokalizovaný název chybného pole bez výpisu hodnot. Konfigurace je veřejný spustitelný skript, měnit ji smí jen správce nasazení. Žádné tokeny ani tajné údaje. Změny se projeví po obnovení stránky bez nového buildu.
 - D-39. Pouze pro demo přijato riziko odcizení access tokenu při XSS. V localStorage jen access a absolutní expirace, v Pinia také identita. Refresh pouze v HttpOnly cookie. Úklid historie expirovaných relací zůstává samostatný návrh backendu.
 
 ## Implementační plán
@@ -601,8 +601,14 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
   - Zrušeno rozhodnutím vlastníka 18. 12. 2026. `.github/workflows/ci.yml` odstraněn, README a AGENTS.md upraveny.
   - `.github/workflows/ci.yml` – npm ci, Oxlint, ESLint bez --fix, type check, Vitest, build, audit produkčních závislostí a docker build. Všechny kroky kromě docker build prošly lokálně z čisté instalace. Běh na GitHubu vyžaduje push.
   - 18. 12. 2026 – Vitest 199/199, vue-tsc, build, ESLint a Oxlint prošly.
+- [x] 10.14 Sjednocení kódu a čitelnost.
+  - `src/helpers/form-fields.helper.ts`, `src/model/localData/book-form.data.ts` – pole formuláře, typ hodnot a klíče chyb (`bookForm.errors.<poslední segment>`) odvozeny z bookWriteSchema, bez ručních seznamů.
+  - `src/api/services/auth.service.ts` – rozdělení na createSessionService (AnonymousApi: login, refresh, logout jen přes cookie) a createAccountService (AuthenticatedApi: me, logout s Bearerem).
+  - `src/model/result.type.ts`, `src/helpers/result.helper.ts` – ParseResult a parseDto pro veškerou validaci, ApiResult a toApiResultAsync pro mazání a export. Api interně dál vyhazuje ApiError kvůli opakování po 401 v AuthStore.
+  - Enumy přesunuty do `src/enums`. Prettier se středníky, ESLint curly, padding-line-between-statements, no-console a kebab-case komponent v šablonách. JSDoc u exportů, emity po řádcích s komentářem.
+  - 22. 12. 2026 – čistá instalace přes npm ci (lockfile beze změny): Oxlint, ESLint, vue-tsc, Vitest 213/213, build a audit produkčních závislostí bez nálezu. Plný audit hlásí 5 středních nálezů pod @vue/test-utils, bez force fix. Docker, Nginx a prohlížeč neověřeny.
 
-### Souhrn vlny 10 – dokončeno 11/13
+### Souhrn vlny 10 – dokončeno 12/14
 
 - 10.1 Shoda se zadáním, vzorek, veřejné repozitáře a commity ověřeny, mezery zapsány.
 - 10.2 Veřejný katalog, detail, tisk a výpadek API ověřeny, ručně vlastníkem.
@@ -617,3 +623,4 @@ Související kroky lze realizovat společně, např. 4.2–4.5, 4.6–4.7, 5.1�
 - 10.11 README sladěno se serverem.
 - 10.12 Finální review hotov, omezení v README.
 - 10.13 Zrušeno vlastníkem – CI mimo plán.
+- 10.14 Sjednocení kódu, odvození polí formuláře, rozdělení auth služby a ParseResult/ApiResult.

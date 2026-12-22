@@ -26,7 +26,12 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{ cancel: []; saved: [] }>()
+const emit = defineEmits<{
+  /** The user abandoned the form. */
+  cancel: []
+  /** `save` resolved; the server accepted the book. */
+  saved: []
+}>()
 
 const form = useTemplateRef('form')
 const data = ref(new BookFormLocalData(props.book))
@@ -40,6 +45,7 @@ const { t } = useI18n()
 
 function error(field: keyof BookFormErrors) {
   const key = errors.value[field]
+
   return key ? t(key) : undefined
 }
 
@@ -51,8 +57,10 @@ async function focusFirstErrorAsync() {
 function applyServerError(failure: unknown) {
   if (!(failure instanceof ApiError)) {
     formError.value = 'bookForm.saveFailed'
+
     return
   }
+
   if (ApiError.isOutcomeUnknown(failure)) {
     // The write may have been committed; never repeat it automatically.
     formError.value = 'bookForm.outcomeUnknown'
@@ -62,8 +70,11 @@ function applyServerError(failure: unknown) {
   } else if (failure.status === 422 && failure.fieldErrors) {
     const mapped: BookFormErrors = {}
     for (const path of Object.keys(failure.fieldErrors)) {
-      if (isBookFormField(path)) mapped[path] = bookFormErrorKey(path)
+      if (isBookFormField(path)) {
+        mapped[path] = bookFormErrorKey(path)
+      }
     }
+
     serverErrors.value = mapped
     formError.value = Object.keys(mapped).length ? null : 'bookForm.saveFailed'
   } else if (failure.status === 404) {
@@ -76,13 +87,17 @@ function applyServerError(failure: unknown) {
 }
 
 async function submitAsync() {
-  if (submitting.value) return
+  if (submitting.value) {
+    return
+  }
+
   submitted.value = true
   serverErrors.value = {}
   formError.value = null
   const { book } = validation.value
   if (!book) {
     await focusFirstErrorAsync()
+
     return
   }
 
@@ -99,7 +114,10 @@ async function submitAsync() {
 }
 
 function clearServerError(field: keyof BookFormErrors) {
-  if (!serverErrors.value[field]) return
+  if (!serverErrors.value[field]) {
+    return
+  }
+
   serverErrors.value = { ...serverErrors.value, [field]: undefined }
 }
 
@@ -127,12 +145,12 @@ defineExpose({
     :aria-busy="submitting"
     @submit.prevent="submitAsync"
   >
-    <FormField
+    <form-field
       v-slot="field"
       :label="t('books.title') + ' *'"
       :error="error('title')"
     >
-      <InputText
+      <input-text
         v-bind="field"
         v-model="data.values.title"
         maxlength="255"
@@ -141,14 +159,14 @@ defineExpose({
         :invalid="!!errors.title"
         @update:model-value="clearServerError('title')"
       />
-    </FormField>
+    </form-field>
     <div class="author">
-      <FormField
+      <form-field
         v-slot="field"
         :label="t('bookForm.givenNames')"
         :error="error('author.givenNames')"
       >
-        <InputText
+        <input-text
           v-bind="field"
           v-model="data.values.author.givenNames"
           maxlength="255"
@@ -156,13 +174,13 @@ defineExpose({
           :invalid="!!errors['author.givenNames']"
           @update:model-value="clearServerError('author.givenNames')"
         />
-      </FormField>
-      <FormField
+      </form-field>
+      <form-field
         v-slot="field"
         :label="t('bookForm.familyName') + ' *'"
         :error="error('author.familyName')"
       >
-        <InputText
+        <input-text
           v-bind="field"
           v-model="data.values.author.familyName"
           maxlength="255"
@@ -170,15 +188,15 @@ defineExpose({
           :invalid="!!errors['author.familyName']"
           @update:model-value="clearServerError('author.familyName')"
         />
-      </FormField>
+      </form-field>
     </div>
     <div class="numbers">
-      <FormField
+      <form-field
         v-slot="field"
         :label="t('books.publicationYear') + ' *'"
         :error="error('publicationYear')"
       >
-        <InputNumber
+        <input-number
           v-model="data.values.publicationYear"
           :input-id="field.id"
           :aria-invalid="field['aria-invalid']"
@@ -190,13 +208,13 @@ defineExpose({
           :invalid="!!errors.publicationYear"
           @update:model-value="clearServerError('publicationYear')"
         />
-      </FormField>
-      <FormField
+      </form-field>
+      <form-field
         v-slot="field"
         :label="t('books.rating')"
         :error="error('rating')"
       >
-        <RatingInput
+        <rating-input
           :id="field.id"
           v-model="data.values.rating"
           :aria-label="t('books.rating')"
@@ -205,9 +223,9 @@ defineExpose({
           :invalid="!!errors.rating"
           @update:model-value="clearServerError('rating')"
         />
-      </FormField>
+      </form-field>
     </div>
-    <FormField
+    <form-field
       v-slot="field"
       :label="t('books.annotation')"
       :error="error('annotation')"
@@ -222,7 +240,7 @@ defineExpose({
         :invalid="!!errors.annotation"
         @update:model-value="clearServerError('annotation')"
       />
-    </FormField>
+    </form-field>
     <p
       v-if="formError"
       class="form-error"

@@ -1,5 +1,6 @@
 import { useToast } from 'primevue/usetoast'
 
+/** Toast helpers for success, warning and error messages. */
 export function useNotification() {
   const toast = useToast()
 

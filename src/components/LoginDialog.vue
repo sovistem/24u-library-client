@@ -8,7 +8,10 @@ import FormField from '@/components/FormField.vue'
 import { LoginLocalData } from '@/model/localData/login-form.data'
 import { useAuthStore } from '@/stores/auth.store'
 
-const emit = defineEmits<{ closed: [] }>()
+const emit = defineEmits<{
+  /** The leave animation finished, so the parent may unmount the dialog. */
+  closed: []
+}>()
 
 const form = useTemplateRef('form')
 const visible = ref(true)
@@ -20,20 +23,27 @@ const failed = ref(false)
 const authStore = useAuthStore()
 
 async function submitAsync() {
-  if (submitting.value) return
+  if (submitting.value) {
+    return
+  }
+
   submitted.value = true
   failed.value = false
   const { credentials } = validation.value
   if (!credentials) {
     await nextTick()
     form.value?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+
     return
   }
 
   submitting.value = true
   try {
-    if (await authStore.loginAsync(() => credentials)) visible.value = false
-    else failed.value = true
+    if (await authStore.loginAsync(() => credentials)) {
+      visible.value = false
+    } else {
+      failed.value = true
+    }
   } catch {
     failed.value = true
   } finally {
@@ -68,12 +78,12 @@ const errors = computed(() => (submitted.value ? validation.value.errors : {}))
       @submit.prevent="submitAsync"
       @input="failed = false"
     >
-      <FormField
+      <form-field
         v-slot="field"
         :label="$t('auth.username')"
         :error="errors.username && $t(errors.username)"
       >
-        <InputText
+        <input-text
           v-bind="field"
           v-model="login.values.username"
           name="username"
@@ -82,13 +92,13 @@ const errors = computed(() => (submitted.value ? validation.value.errors : {}))
           :disabled="submitting"
           :invalid="!!errors.username"
         />
-      </FormField>
-      <FormField
+      </form-field>
+      <form-field
         v-slot="field"
         :label="$t('auth.password')"
         :error="errors.password && $t(errors.password)"
       >
-        <InputText
+        <input-text
           v-bind="field"
           v-model="login.values.password"
           name="password"
@@ -97,7 +107,7 @@ const errors = computed(() => (submitted.value ? validation.value.errors : {}))
           :disabled="submitting"
           :invalid="!!errors.password"
         />
-      </FormField>
+      </form-field>
       <div
         v-if="failed"
         role="alert"

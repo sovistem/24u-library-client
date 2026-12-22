@@ -9,7 +9,7 @@ type ConfirmationOptions = {
   danger?: boolean
 }
 
-// Promise wrapper over the shared ConfirmDialog; closing it any other way counts as rejection.
+/** Promise wrapper over the shared ConfirmDialog; closing it any other way counts as rejection. */
 export function useConfirmation() {
   const confirm = useConfirm()
 
@@ -17,10 +17,14 @@ export function useConfirmation() {
     new Promise<boolean>((resolve) => {
       let settled = false
       const settle = (accepted: boolean) => {
-        if (settled) return
+        if (settled) {
+          return
+        }
+
         settled = true
         resolve(accepted)
       }
+
       confirm.require({
         header: options.header,
         message: options.message,
@@ -37,10 +41,11 @@ export function useConfirmation() {
     })
 }
 
-// Shared question before unsaved form changes are thrown away.
+/** Shared question before unsaved form changes are thrown away. */
 export function useDiscardConfirmation() {
   const { t } = useI18n()
   const confirm = useConfirmation()
+
   return () =>
     confirm({
       header: t('bookForm.discardTitle'),

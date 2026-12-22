@@ -1,3 +1,4 @@
+/** Names of all application routes. */
 export enum Route {
   Dashboard = 'dashboard',
   Books = 'books',

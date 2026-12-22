@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/api-error.class'
+import { toApiResultAsync } from '@/helpers/result.helper'
 import ExportIcon from '@/components/icons/ExportIcon.vue'
 import { useNotification } from '@/composables/notification.composable'
 import type { BooksQuery } from '@/model/dto/book-list.request'
@@ -33,23 +34,27 @@ function saveFile(file: Blob) {
 }
 
 async function exportAsync() {
-  if (exporting.value) return
+  if (exporting.value) {
+    return
+  }
+
   if (maxItems.value !== null && props.totalItems > maxItems.value) {
     notification.showError(t('bookExport.tooMany', { count: n(maxItems.value) }))
+
     return
   }
 
   exporting.value = true
-  try {
-    saveFile(await booksStore.exportBooksAsync(props.query))
-  } catch (error) {
-    if (ApiError.matches(error, 422, 'EXPORT_LIMIT_EXCEEDED')) {
-      notification.showError(t('bookExport.limitExceeded'))
-    } else {
-      notification.showError(t('bookExport.failed'))
-    }
-  } finally {
+  const result = await toApiResultAsync(booksStore.exportBooksAsync(props.query)).finally(() => {
     exporting.value = false
+  })
+
+  if (result.success) {
+    saveFile(result.data)
+  } else if (ApiError.matches(result.error, 422, 'EXPORT_LIMIT_EXCEEDED')) {
+    notification.showError(t('bookExport.limitExceeded'))
+  } else {
+    notification.showError(t('bookExport.failed'))
   }
 }
 
@@ -68,7 +73,7 @@ const maxItems = computed(() => booksStore.capabilities?.import.maxItems ?? null
     @click="exportAsync"
   >
     <template #icon>
-      <ExportIcon />
+      <export-icon />
     </template>
   </Button>
 </template>

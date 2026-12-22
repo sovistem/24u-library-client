@@ -11,7 +11,12 @@ import type { BookWriteRequest } from '@/model/dto/book-write.request'
 import { useAuthStore } from '@/stores/auth.store'
 import { useBooksStore } from '@/stores/books.store'
 
-const emit = defineEmits<{ created: [book: BookDetail]; closed: [] }>()
+const emit = defineEmits<{
+  /** Sent after the drawer has hidden, with the book the server stored. */
+  created: [book: BookDetail]
+  /** The leave animation finished, so the parent may unmount the drawer. */
+  closed: []
+}>()
 
 const form = useTemplateRef('form')
 const visible = ref(true)
@@ -25,8 +30,14 @@ const confirmDiscard = useDiscardConfirmation()
 useUnsavedChanges(() => visible.value && Boolean(form.value?.dirty))
 
 async function requestCloseAsync() {
-  if (form.value?.submitting) return
-  if (form.value?.dirty && !(await confirmDiscard())) return
+  if (form.value?.submitting) {
+    return
+  }
+
+  if (form.value?.dirty && !(await confirmDiscard())) {
+    return
+  }
+
   visible.value = false
 }
 
@@ -39,7 +50,10 @@ function finishSaving() {
 }
 
 function afterHide() {
-  if (created) emit('created', created)
+  if (created) {
+    emit('created', created)
+  }
+
   emit('closed')
 }
 
@@ -47,7 +61,9 @@ function afterHide() {
 watch(
   () => authStore.verifiedUser,
   (user) => {
-    if (!user) visible.value = false
+    if (!user) {
+      visible.value = false
+    }
   },
 )
 </script>
@@ -63,7 +79,7 @@ watch(
     @update:visible="requestCloseAsync"
     @after-hide="afterHide"
   >
-    <BookForm
+    <book-form
       ref="form"
       :submit-label="t('bookForm.create')"
       :save="saveAsync"

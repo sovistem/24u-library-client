@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 
+/** Request body of `POST /api/auth/login`. */
 export const loginSchema = v.object({
   username: v.pipe(
     v.string(),
@@ -10,4 +11,5 @@ export const loginSchema = v.object({
   password: v.pipe(v.string(), v.regex(/\S/)),
 })
 
+/** Login credentials. */
 export type LoginRequest = v.InferOutput<typeof loginSchema>

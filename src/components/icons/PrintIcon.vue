@@ -53,5 +53,4 @@
       fill="currentColor"
     />
   </svg>
-
 </template>

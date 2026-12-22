@@ -15,6 +15,7 @@ function mountRating(modelValue: number | null, disabled = false) {
     attrs: { id: 'rating', 'aria-label': 'Hodnocení' },
     global: { plugins: [i18n], directives: { tooltip: Tooltip } },
   })
+
   return wrapper
 }
 

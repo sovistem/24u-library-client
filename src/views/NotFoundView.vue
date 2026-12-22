@@ -9,5 +9,5 @@ const { t } = useI18n()
 
 <template>
   <h1>{{ t('notFound.title') }}</h1>
-  <RouterLink :to="routeTo.books()">{{ t('dashboard.openCatalog') }}</RouterLink>
+  <router-link :to="routeTo.books()">{{ t('dashboard.openCatalog') }}</router-link>
 </template>

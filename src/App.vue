@@ -16,9 +16,9 @@ document.title = t('app.title')
     :close-button-props="{ title: t('common.close'), autofocus: false }"
     style="max-width: calc(100vw - 2rem)"
   />
-  <ConfirmDialog
+  <confirm-dialog
     :draggable="false"
     style="width: min(28rem, calc(100vw - 2rem))"
   />
-  <AppLayout />
+  <app-layout />
 </template>

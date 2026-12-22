@@ -3,7 +3,7 @@ import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { AnonymousApi, AuthenticatedApi } from '@/api/api'
-import { createAccountService, createAuthService } from '@/api/services/auth.service'
+import { createAccountService, createSessionService } from '@/api/services/auth.service'
 import { createStatisticsService } from '@/api/services/statistics.service'
 
 import { mockAxiosAdapter } from './axios-adapter.helper'
@@ -24,7 +24,7 @@ describe('authentication services', () => {
     const credentials = { username: 'admin', password: ' test ' }
     const input = { ...credentials, extra: true }
     request.mockResolvedValue({ status: 200, data: { ...token, extra: true } })
-    await expect(createAuthService(anonymous).loginAsync(input)).resolves.toEqual(token)
+    await expect(createSessionService(anonymous).loginAsync(input)).resolves.toEqual(token)
     const config = request.mock.lastCall?.[0]
     expect(config).toMatchObject({
       baseURL: origin,
@@ -42,7 +42,7 @@ describe('authentication services', () => {
     { username: 'x'.repeat(101), password: 'test' },
     { username: 'admin', password: '' },
   ])('rejects invalid login input before dispatch', async (input) => {
-    await expect(createAuthService(anonymous).loginAsync(input)).rejects.toThrow(
+    await expect(createSessionService(anonymous).loginAsync(input)).rejects.toThrow(
       'Invalid login input',
     )
     expect(request).not.toHaveBeenCalled()
@@ -55,6 +55,7 @@ describe('authentication services', () => {
         'Invalid API path',
       )
     }
+
     await expect(
       authenticated.postAuthAsync('/api/books' as '/api/auth/login', v.string()),
     ).rejects.toThrow('Invalid authentication endpoint')
@@ -88,7 +89,7 @@ describe('authentication services', () => {
 
   it('refreshes with a cookie and no request body or bearer', async () => {
     request.mockResolvedValue({ status: 200, data: { ...token, expiresIn: 0 } })
-    await expect(createAuthService(anonymous).refreshAsync()).resolves.toEqual({
+    await expect(createSessionService(anonymous).refreshAsync()).resolves.toEqual({
       ...token,
       expiresIn: 0,
     })
@@ -108,14 +109,14 @@ describe('authentication services', () => {
     { ...token, accessToken: 'invalid' },
   ])('rejects invalid token responses', async (data) => {
     request.mockResolvedValue({ status: 200, data })
-    await expect(createAuthService(anonymous).refreshAsync()).rejects.toMatchObject({
+    await expect(createSessionService(anonymous).refreshAsync()).rejects.toMatchObject({
       kind: 'invalidResponse',
     })
   })
 
   it('does not retry a refresh after a timeout', async () => {
     request.mockRejectedValue(new AxiosError('Timeout', 'ETIMEDOUT'))
-    await expect(createAuthService(anonymous).refreshAsync()).rejects.toMatchObject({
+    await expect(createSessionService(anonymous).refreshAsync()).rejects.toMatchObject({
       kind: 'timeout',
     })
     expect(request).toHaveBeenCalledOnce()
@@ -123,12 +124,16 @@ describe('authentication services', () => {
 
   it('accepts 204 for cookie logout with or without an access token', async () => {
     request.mockResolvedValue({ status: 204, data: '' })
-    await expect(createAuthService(anonymous).logoutAsync()).resolves.toBeUndefined()
+    await expect(createSessionService(anonymous).logoutAsync()).resolves.toBeUndefined()
     const config = request.mock.lastCall?.[0]
-    expect(config).toMatchObject({ method: 'post', url: '/api/auth/logout', withCredentials: true })
+    expect(config).toMatchObject({
+      method: 'post',
+      url: '/api/auth/logout',
+      withCredentials: true,
+    })
     expect(config?.headers['X-CSRF-Protection']).toBe('1')
     expect(config?.headers.Authorization).toBeUndefined()
-    await expect(createAuthService(authenticated).logoutAsync()).resolves.toBeUndefined()
+    await expect(createAccountService(authenticated).logoutAsync()).resolves.toBeUndefined()
     expect(request.mock.lastCall?.[0].headers.Authorization).toBe('Bearer ' + token.accessToken)
   })
 
@@ -137,7 +142,7 @@ describe('authentication services', () => {
       status: 409,
       data: { type: 'about:blank', title: 'Conflict', status: 409, code: 'AUTH_SESSION_CONFLICT' },
     })
-    await expect(createAuthService(authenticated).logoutAsync()).rejects.toMatchObject({
+    await expect(createAccountService(authenticated).logoutAsync()).rejects.toMatchObject({
       status: 409,
       code: 'AUTH_SESSION_CONFLICT',
     })

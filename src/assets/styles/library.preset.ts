@@ -1,6 +1,7 @@
 import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
 
+/** PrimeVue theme preset of the application. */
 export const libraryPreset = definePreset(Aura, {
   semantic: {
     primary: {

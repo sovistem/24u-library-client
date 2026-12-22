@@ -39,4 +39,33 @@ export default defineConfigWithVueTs(
       'vue/html-indent': ['warn', 2],
     },
   },
+
+  {
+    name: 'app/code-style',
+    files: ['**/*.{vue,ts,mts,tsx}'],
+    rules: {
+      // Every if/else/loop body in braces, so early returns sit on their own line.
+      curly: ['error', 'all'],
+      'no-console': 'error',
+      // A blank line before returns and after blocks keeps the logical steps visible.
+      'padding-line-between-statements': [
+        'warn',
+        { blankLine: 'always', prev: '*', next: 'return' },
+        { blankLine: 'always', prev: 'block-like', next: '*' },
+      ],
+    },
+  },
+
+  {
+    name: 'app/vue-templates',
+    files: ['**/*.vue'],
+    rules: {
+      // Single-word names (Button, Dialog, Textarea…) would collide with native elements in kebab-case.
+      'vue/component-name-in-template-casing': [
+        'warn',
+        'kebab-case',
+        { registeredComponentsOnly: false, ignores: ['/^[A-Z][a-z0-9]*$/'] },
+      ],
+    },
+  },
 )

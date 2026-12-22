@@ -20,7 +20,12 @@ const fieldLabels: Record<string, string> = {
   book: 'bookImport.item',
 }
 
-const emit = defineEmits<{ imported: []; closed: [] }>()
+const emit = defineEmits<{
+  /** At least one book was imported, so the list is stale. */
+  imported: []
+  /** The leave animation finished, so the parent may unmount the dialog. */
+  closed: []
+}>()
 
 const visible = ref(true)
 const file = ref<File | null>(null)
@@ -52,16 +57,21 @@ function formatSize(bytes: number) {
 
 // A quick local check for obvious mistakes; the server validates the file independently.
 async function checkFileAsync(selected: File): Promise<string | null> {
-  if (selected.size === 0) return 'bookImport.errors.empty'
+  if (selected.size === 0) {
+    return 'bookImport.errors.empty'
+  }
+
   if (limits.value && selected.size > limits.value.maxFileSizeBytes) {
     return 'bookImport.errors.tooLarge'
   }
+
   let content: unknown
   try {
     content = JSON.parse(await selected.text())
   } catch {
     return 'bookImport.errors.invalidJson'
   }
+
   if (
     typeof content !== 'object' ||
     content === null ||
@@ -71,10 +81,15 @@ async function checkFileAsync(selected: File): Promise<string | null> {
   ) {
     return 'bookImport.errors.invalidEnvelope'
   }
-  if (content.schemaVersion !== 1) return 'bookImport.errors.unsupportedVersion'
+
+  if (content.schemaVersion !== 1) {
+    return 'bookImport.errors.unsupportedVersion'
+  }
+
   if (limits.value && content.books.length > limits.value.maxItems) {
     return 'bookImport.errors.tooManyItems'
   }
+
   return null
 }
 
@@ -84,19 +99,30 @@ async function selectFileAsync(event: Event) {
   failure.value = null
   result.value = null
   fileError.value = null
-  if (!selected) return
+  if (!selected) {
+    return
+  }
+
   checking.value = true
   try {
     fileError.value = await checkFileAsync(selected)
-    if (!fileError.value) file.value = selected
+    if (!fileError.value) {
+      file.value = selected
+    }
   } finally {
     checking.value = false
   }
 }
 
 function describeFailure(error: unknown) {
-  if (ApiError.isOutcomeUnknown(error)) return 'bookImport.errors.outcomeUnknown'
-  if (!(error instanceof ApiError)) return 'bookImport.errors.failed'
+  if (ApiError.isOutcomeUnknown(error)) {
+    return 'bookImport.errors.outcomeUnknown'
+  }
+
+  if (!(error instanceof ApiError)) {
+    return 'bookImport.errors.failed'
+  }
+
   switch (error.status) {
     case 400:
       return 'bookImport.errors.invalidJson'
@@ -106,10 +132,17 @@ function describeFailure(error: unknown) {
       return 'bookImport.errors.tooLarge'
     case 422: {
       const codes = Object.values(error.fieldErrors ?? {}).flat()
-      if (codes.includes('TOO_MANY_ITEMS')) return 'bookImport.errors.tooManyItems'
-      if (codes.includes('UNSUPPORTED_VERSION')) return 'bookImport.errors.unsupportedVersion'
+      if (codes.includes('TOO_MANY_ITEMS')) {
+        return 'bookImport.errors.tooManyItems'
+      }
+
+      if (codes.includes('UNSUPPORTED_VERSION')) {
+        return 'bookImport.errors.unsupportedVersion'
+      }
+
       return 'bookImport.errors.invalidEnvelope'
     }
+
     case 503:
       return 'bookImport.errors.busy'
     default:
@@ -118,12 +151,17 @@ function describeFailure(error: unknown) {
 }
 
 async function importAsync() {
-  if (!file.value || importing.value) return
+  if (!file.value || importing.value) {
+    return
+  }
+
   importing.value = true
   failure.value = null
   try {
     result.value = await booksStore.importBooksAsync(file.value)
-    if (result.value.importedItems > 0) emit('imported')
+    if (result.value.importedItems > 0) {
+      emit('imported')
+    }
   } catch (error) {
     failure.value = describeFailure(error)
   } finally {
@@ -136,7 +174,9 @@ const limits = computed(() => booksStore.capabilities?.import ?? null)
 watch(
   () => authStore.verifiedUser,
   (user) => {
-    if (!user) visible.value = false
+    if (!user) {
+      visible.value = false
+    }
   },
 )
 </script>
